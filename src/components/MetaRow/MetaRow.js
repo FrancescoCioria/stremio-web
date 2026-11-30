@@ -7,7 +7,7 @@ const classnames = require('classnames');
 const useTranslate = require('stremio/common/useTranslate');
 const MetaRowPlaceholder = require('./MetaRowPlaceholder');
 const { casaBackendUrl, casaBeacon } = require('stremio/common/casaBackend');
-const { freshnessOrder } = require('stremio/common/casaSearchOrder');
+const { freshnessOrder, posterlessCandidates, dropNoise } = require('stremio/common/casaSearchOrder');
 const styles = require('./styles');
 
 // TV: mostriamo molte piu' card upfront rispetto al web classico
@@ -108,12 +108,36 @@ const MetaRow = ({ className, title, catalog, message, itemComponent, notificati
             .catch(() => {});
         return () => { cancelled = true; };
     }, [voteIds]);
+    // Solo ricerca: i titoli a zero voti si mostrano se il poster ESISTE
+    // (casaSearchOrder.dropNoise). Si prova a caricarlo (la card lo
+    // caricherebbe comunque, resta in cache); timeout = lo si tiene: senza
+    // risposta non si nasconde niente.
+    const [missingPosters, setMissingPosters] = React.useState(null);
+    React.useEffect(() => {
+        setMissingPosters(null);
+        if (votes === null || typeof freshnessQuery !== 'string') return undefined;
+        const candidates = posterlessCandidates(listItems, votes);
+        if (candidates.length === 0) return undefined;
+        let cancelled = false;
+        const missing = new Set();
+        const probe = (item) => new Promise((resolve) => {
+            const img = new window.Image();
+            const timer = setTimeout(() => resolve(), 2500);
+            img.onload = () => { clearTimeout(timer); resolve(); };
+            img.onerror = () => { clearTimeout(timer); missing.add(item.id); resolve(); };
+            img.src = item.poster;
+        });
+        Promise.all(candidates.map(probe)).then(() => {
+            if (!cancelled && missing.size > 0) setMissingPosters(missing);
+        });
+        return () => { cancelled = true; };
+    }, [listItems, votes, freshnessQuery]);
     const items = React.useMemo(() => {
         return votes !== null && typeof freshnessQuery === 'string' ?
-            freshnessOrder(listItems, freshnessQuery, votes)
+            dropNoise(freshnessOrder(listItems, freshnessQuery, votes), votes, missingPosters)
             :
             listItems;
-    }, [listItems, votes, freshnessQuery]);
+    }, [listItems, votes, freshnessQuery, missingPosters]);
 
     // Event bus: quando una card della rail prende focus, emettiamo un
     // CustomEvent 'casa-meta-focus' con l'item completo. Board ascolta a

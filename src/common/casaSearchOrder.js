@@ -49,4 +49,20 @@ const freshnessOrder = (items, query, votes) => {
     return out;
 };
 
-module.exports = { freshnessOrder, VOTES_RATIO };
+// Risultati di ricerca "rumore": NESSUN voto IMDb e poster inesistente
+// (progetti mai usciti, corti, doppioni: card col televisore grigio e un
+// titolo uguale agli altri, "Wildwood" x4 il 30/11/2026). Misurato su 24
+// ricerche (765 risultati): 146 cosi', nessuno un titolo vero; i 48 senza
+// poster MA con qualche voto restano (Lupin III Part IV, 779 voti).
+// Solo voti O solo poster sbagliano: "senza voti e non recente" toglieva
+// 883: La dura legge del gol (1997, poster ok) e lasciava 69 card vuote.
+// `missingPosters` = id il cui poster NON e' caricato (controllo in MetaRow,
+// solo sui titoli a zero voti).
+const posterlessCandidates = (items, votes) => (
+    (Array.isArray(items) ? items : []).filter((i) => i && typeof i.id === 'string' && !(votes && votes[i.id] > 0) && typeof i.poster === 'string' && i.poster.length > 0)
+);
+const dropNoise = (items, votes, missingPosters) => (
+    (Array.isArray(items) ? items : []).filter((i) => !(i && missingPosters && missingPosters.has(i.id) && !(votes && votes[i.id] > 0)))
+);
+
+module.exports = { freshnessOrder, VOTES_RATIO, posterlessCandidates, dropNoise };

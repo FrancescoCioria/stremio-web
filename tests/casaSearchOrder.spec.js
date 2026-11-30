@@ -66,3 +66,23 @@ describe('freshnessOrder', () => {
         expect(names(freshnessOrder(items, 'a', {}))).toEqual(['A 2000', 'B 2020']);
     });
 });
+
+describe('dropNoise / posterlessCandidates', () => {
+    const { dropNoise, posterlessCandidates } = require('../src/common/casaSearchOrder');
+    const it2 = (id, poster = 'https://images.metahub.space/poster/small/' + id + '/img') => ({ id, name: id, poster });
+    const items = [it2('tt2056785'), it2('tt14964088'), it2('tt1849217'), it2('tt3')];
+    const votes = { tt2056785: 35067, tt3: 779 };
+
+    it('candidati al controllo = solo i titoli a zero voti col poster da provare', () => {
+        expect(posterlessCandidates(items, votes).map((i) => i.id)).toEqual(['tt14964088', 'tt1849217']);
+    });
+
+    it('via solo chi ha zero voti E poster mancante; ordine intatto', () => {
+        const missing = new Set(['tt14964088', 'tt3']);
+        expect(dropNoise(items, votes, missing).map((i) => i.id)).toEqual(['tt2056785', 'tt1849217', 'tt3']);
+    });
+
+    it('controllo non ancora fatto: niente tolto', () => {
+        expect(dropNoise(items, votes, null)).toHaveLength(4);
+    });
+});
