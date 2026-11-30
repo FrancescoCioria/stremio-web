@@ -1,6 +1,7 @@
 // Copyright (C) 2017-2023 Smart code 203358507
 
 const React = require('react');
+const { sidebarTab } = require('stremio/common/casaSidebar');
 const { useTranslation } = require('react-i18next');
 const { useLocation, useParams, useNavigate } = require('react-router');
 const { useSearchParams } = require('react-router-dom');
@@ -142,9 +143,7 @@ const Library = ({ model }) => {
 
         // Boundary: nessun next nella griglia → escape verso sidebar / input bar.
         if (dir === 'left') {
-            const navBar = document.querySelector('[class*="vertical-nav-bar-container"]');
-            const tab = navBar?.querySelector('[class*="nav-tab-button-container"].selected')
-                || navBar?.querySelector('[class*="nav-tab-button-container"]');
+            const tab = sidebarTab(active);
             if (tab) {
                 e.preventDefault();
                 e.stopPropagation();

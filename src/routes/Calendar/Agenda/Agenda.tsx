@@ -7,6 +7,7 @@ import { useNavigateWithOrigin } from 'stremio-router';
 import { Button, Image } from 'stremio/components';
 import { useTranslation } from 'react-i18next';
 import styles from './Agenda.less';
+import { focusSidebar as casaFocusSidebar } from 'stremio/common/casaSidebar';
 
 type Props = {
     // null = caricamento in corso; [] = nessun episodio in arrivo
@@ -94,16 +95,9 @@ const Agenda = ({ items, profile }: Props) => {
         }
     };
 
-    const focusSidebar = (): boolean => {
-        const navBar = document.querySelector('[class*="vertical-nav-bar-container"]');
-        const tab = navBar?.querySelector<HTMLElement>('[class*="nav-tab-button-container"].selected')
-            || navBar?.querySelector<HTMLElement>('[class*="nav-tab-button-container"]');
-        if (tab) {
-            tab.focus({ preventScroll: true });
-            return true;
-        }
-        return false;
-    };
+    // Sidebar della pagina, non la prima del DOM (quella della home montata
+    // sotto): casaSidebar.js.
+    const focusSidebar = (): boolean => casaFocusSidebar(rootRef.current);
 
     // Nav col telecomando (frecce = keydown). L'agenda POSSIEDE la nav
     // verticale: Up/Down consumati SEMPRE (preventDefault+stopPropagation) cosi'

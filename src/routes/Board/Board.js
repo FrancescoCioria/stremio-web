@@ -1,6 +1,7 @@
 // Copyright (C) 2017-2023 Smart code 203358507
 
 const React = require('react');
+const { sidebarTab } = require('stremio/common/casaSidebar');
 const classnames = require('classnames');
 const debounce = require('lodash.debounce');
 const useTranslate = require('stremio/common/useTranslate');
@@ -207,16 +208,12 @@ const Board = () => {
         // focussa la sidebar (tab selezionata). Consente di navigare a
         // Search/Library/Settings/Profile con le frecce.
         if (e.key === 'ArrowLeft' && cardIdx === 0) {
-            const navBar = document.querySelector('[class*="vertical-nav-bar-container"]');
-            if (navBar) {
-                const selectedTab = navBar.querySelector('[class*="nav-tab-button-container"].selected')
-                    || navBar.querySelector('[class*="nav-tab-button-container"]');
-                if (selectedTab) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    selectedTab.focus({ preventScroll: true });
-                    return;
-                }
+            const selectedTab = sidebarTab(currentCard);
+            if (selectedTab) {
+                e.preventDefault();
+                e.stopPropagation();
+                selectedTab.focus({ preventScroll: true });
+                return;
             }
         }
         const targetCard = e.key === 'ArrowRight' ? rowItems[cardIdx + 1] : rowItems[cardIdx - 1];

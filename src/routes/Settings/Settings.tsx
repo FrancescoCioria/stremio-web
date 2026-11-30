@@ -12,6 +12,7 @@ import Shortcuts from './Shortcuts';
 import Info from './Info';
 import Update from './Update';
 import { CASA_VERSION } from 'stremio/casaVersion';
+import { sidebarTab } from 'stremio/common/casaSidebar';
 import styles from './Settings.less';
 
 // Casa TV: Settings semplificato. Niente menu sezioni (General/Interface/...):
@@ -38,11 +39,7 @@ const Settings = () => {
         if (target.isContentEditable) return;
         if (target.getAttribute('role') === 'slider') return;
         if (target.closest('[class*="menu-container"]')) return;
-        const navBar = document.querySelector('[class*="vertical-nav-bar-container"]');
-        const selectedTab = navBar && (
-            navBar.querySelector('[class*="nav-tab-button-container"].selected')
-            || navBar.querySelector('[class*="nav-tab-button-container"]')
-        );
+        const selectedTab = sidebarTab(target);
         if (selectedTab) {
             event.preventDefault();
             event.stopPropagation();

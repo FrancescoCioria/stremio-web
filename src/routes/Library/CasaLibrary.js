@@ -23,6 +23,7 @@ const PropTypes = require('prop-types');
 const classnames = require('classnames');
 const useTranslate = require('stremio/common/useTranslate');
 const { revealCardInRail } = require('stremio/common/casaRailNav');
+const { focusSidebar } = require('stremio/common/casaSidebar');
 const { SORTS, TYPES, resolveSort, applySort, applyType, sortLabelKey, SORT_PREF_KEY } = require('stremio/common/casaLibrarySort');
 const useCasaWatchlistAll = require('./useCasaWatchlistAll');
 const useCasaHistory = require('./useCasaHistory');
@@ -61,18 +62,6 @@ const centerY = (el) => {
 const nearestByX = (cards, x) => cards.reduce((best, c) => (
     !best || Math.abs(centerX(c) - x) < Math.abs(centerX(best) - x) ? c : best
 ), null);
-
-// La sidebar della PAGINA in cui sta la card: `document.querySelector`
-// prenderebbe quella della home, che resta montata sotto (display:none) e
-// non accetta il focus.
-const focusSidebar = (from) => {
-    let el = from;
-    while (el && !el.querySelector('[class*="vertical-nav-bar-container"]')) el = el.parentElement;
-    const navBar = el && el.querySelector('[class*="vertical-nav-bar-container"]');
-    const tab = navBar?.querySelector('[class*="nav-tab-button-container"].selected')
-        || navBar?.querySelector('[class*="nav-tab-button-container"]');
-    if (tab) tab.focus({ preventScroll: true });
-};
 
 const CasaLibrary = ({ notifications }) => {
     const t = useTranslate();

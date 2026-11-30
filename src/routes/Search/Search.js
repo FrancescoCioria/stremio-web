@@ -1,6 +1,7 @@
 // Copyright (C) 2017-2023 Smart code 203358507
 
 const React = require('react');
+const { sidebarTab } = require('stremio/common/casaSidebar');
 const classnames = require('classnames');
 const debounce = require('lodash.debounce');
 const useTranslate = require('stremio/common/useTranslate');
@@ -103,16 +104,12 @@ const Search = () => {
         const cardIdx = rowItems.indexOf(currentCard);
         // ArrowLeft sulla PRIMA card → esci alla sidebar (tab selezionata).
         if (e.key === 'ArrowLeft' && cardIdx === 0) {
-            const navBar = document.querySelector('[class*="vertical-nav-bar-container"]');
-            if (navBar) {
-                const selectedTab = navBar.querySelector('[class*="nav-tab-button-container"].selected')
-                    || navBar.querySelector('[class*="nav-tab-button-container"]');
-                if (selectedTab) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    selectedTab.focus({ preventScroll: true });
-                    return;
-                }
+            const selectedTab = sidebarTab(currentCard);
+            if (selectedTab) {
+                e.preventDefault();
+                e.stopPropagation();
+                selectedTab.focus({ preventScroll: true });
+                return;
             }
         }
         const targetCard = e.key === 'ArrowRight' ? rowItems[cardIdx + 1] : rowItems[cardIdx - 1];
@@ -189,18 +186,28 @@ const Search = () => {
         if (e.key === 'ArrowLeft') {
             // Dal bottone X torna PRIMA all'input (altrimenti il focus saltava
             // direttamente alla sidebar scavalcando l'input = non si poteva piu'
-            // rientrare a scrivere). Dall'input invece esci alla sidebar.
+            // rientrare a scrivere).
             if (onClearBtn && input) {
                 e.preventDefault();
                 e.stopPropagation();
                 input.focus();
                 return;
             }
-            const navBar = document.querySelector('[class*="vertical-nav-bar-container"]');
-            const selectedTab = navBar && (
-                navBar.querySelector('[class*="nav-tab-button-container"].selected')
-                || navBar.querySelector('[class*="nav-tab-button-container"]')
-            );
+            // Nell'input ← muove il cursore fra le lettere (Francesco
+            // 30/11/2026). Si esce alla sidebar solo col cursore GIA' in testa
+            // (niente selezione) e con una pressione nuova: tenendo premuto per
+            // tornare all'inizio della parola non si scivola fuori.
+            if (onInput && (input.selectionStart !== 0 || input.selectionEnd !== 0)) {
+                return;
+            }
+            // In testa col tasto TENUTO: muro. Senza preventDefault lo
+            // spatial-navigation polyfill porta il focus fuori lo stesso.
+            if (onInput && e.repeat) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            const selectedTab = sidebarTab(e.target);
             if (selectedTab) {
                 e.preventDefault();
                 e.stopPropagation();
