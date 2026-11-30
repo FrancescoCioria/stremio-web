@@ -164,9 +164,6 @@ const normalizeWatchlist = (j) => ({
     // Durata del video corrente per titolo: titoli di coda in minuti
     // (casaCreditsSkip.js). Assente con un backend vecchio -> {}.
     durations: j && j.durations && typeof j.durations === 'object' ? j.durations : {},
-    // Data di aggiunta per titolo della library (solo `?all=1`): ordine
-    // "aggiunti di recente" della pagina Library (casaLibrarySort.js).
-    added: j && j.added && typeof j.added === 'object' ? j.added : {},
 });
 
 // ⚠️ Un errore HTTP LANCIA, non torna vuoto: il chiamante tiene cio' che sta

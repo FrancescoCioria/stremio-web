@@ -1,8 +1,11 @@
 // Copyright (C) 2017-2026 Smart code 203358507
 //
 // Casa: la pagina Library come la pagina Giochi del launcher (Francesco
-// 30/11/2026): in cima la riga orizzontale "Watchlist", sotto TUTTA la
-// library in griglia. Niente barra di filtri: ordine e tipo stanno nel menu
+// 30/11/2026): in cima la riga orizzontale "Watchlist", sotto in griglia
+// "Visti" = tutto cio' che si e' guardato (useCasaHistory: la library del
+// core mostrava solo gli aggiunti col pulsante, per lo piu' la lista del 2017,
+// e nascondeva i titoli guardati senza aggiungerli: "mostra cose a caso").
+// Niente barra di filtri: ordine e tipo stanno nel menu
 // della card (tasto Menu del telecomando / tasto destro), come "Ordina per"
 // dei Giochi; la scelta attiva e' scritta nel titolo della griglia, cosi' un
 // titolo che "manca" ha un perche' in vista.
@@ -18,12 +21,11 @@
 const React = require('react');
 const PropTypes = require('prop-types');
 const classnames = require('classnames');
-const { useNavigate } = require('react-router');
-const { default: toPath } = require('stremio-router/toPath');
 const useTranslate = require('stremio/common/useTranslate');
 const { revealCardInRail } = require('stremio/common/casaRailNav');
-const { availableSorts, resolveSort, isCoreSort, applySort, sortLabelKey, SORT_PREF_KEY } = require('stremio/common/casaLibrarySort');
+const { SORTS, TYPES, resolveSort, applySort, applyType, sortLabelKey, SORT_PREF_KEY } = require('stremio/common/casaLibrarySort');
 const useCasaWatchlistAll = require('./useCasaWatchlistAll');
+const useCasaHistory = require('./useCasaHistory');
 const styles = require('./styles');
 
 // ⚠️ `stremio/components` letto al RENDER, non destrutturato a load time:
@@ -72,43 +74,27 @@ const focusSidebar = (from) => {
     if (tab) tab.focus({ preventScroll: true });
 };
 
-const CasaLibrary = ({ library, loadNextPage, notifications }) => {
+const CasaLibrary = ({ notifications }) => {
     const t = useTranslate();
-    const navigate = useNavigate();
-    const { items: watchlist, added } = useCasaWatchlistAll();
+    const watchlist = useCasaWatchlistAll();
+    const history = useCasaHistory();
     const scrollRef = React.useRef(null);
     const lastRailCard = React.useRef(null);
     const focusGridStart = React.useRef(false);
 
-    // --- ordine ---------------------------------------------------------
-    const coreSorts = React.useMemo(() => library.selectable.sorts.map((s) => s.sort), [library.selectable.sorts]);
+    // --- ordine e tipo (tutto qui: i dati arrivano interi dal backend) ---
     const [pref, setPref] = React.useState(readPref);
-    const sort = resolveSort(pref, coreSorts);
-    // Ordine del core scelto => l'URL deve dirlo (e' il core a ordinare).
-    React.useEffect(() => {
-        if (library.selected === null || !isCoreSort(sort)) return;
-        const sel = library.selectable.sorts.find((s) => s.sort === sort);
-        if (sel && !sel.selected) navigate(toPath(sel.deepLinks.library), { replace: true });
-    }, [sort, library.selected, library.selectable.sorts]);
-    // Tutte le pagine: l'ordine "aggiunti di recente" lo fa la tile e su una
-    // lista a meta' sarebbe sbagliato; e la griglia non ha "carica altri".
-    React.useEffect(() => {
-        if (library.selectable.nextPage) loadNextPage();
-    }, [library.selectable.nextPage]);
-    const items = React.useMemo(() => applySort(library.catalog, sort, added), [library.catalog, sort, added]);
+    const sort = resolveSort(pref);
+    const [type, setType] = React.useState(null);
+    const items = React.useMemo(() => applySort(applyType(history, type), sort), [history, type, sort]);
 
-    const sortLabel = React.useCallback((s) => {
-        const key = sortLabelKey(s);
-        const v = t.string(key);
-        return v !== key ? v : t.stringWithPrefix(s.toUpperCase(), 'SORT_');
-    }, [t.string, t.stringWithPrefix]);
-    const typeLabel = React.useCallback((type) => t.stringWithPrefix(type, 'TYPE_').toLowerCase(), [t.stringWithPrefix]);
-    const selectedType = library.selectable.types.find((x) => x.selected && x.type !== null) || null;
+    const sortLabel = React.useCallback((s) => t.string(sortLabelKey(s)), [t.string]);
+    const typeLabel = React.useCallback((x) => t.stringWithPrefix(x, 'TYPE_').toLowerCase(), [t.stringWithPrefix]);
 
     // Due voci nel menu della card, ognuna apre la sua lista (sottomenu di
-    // MetaItem): tutte in fila erano 12 voci, troppe per la scatola della card.
+    // MetaItem): tutte in fila uscivano dalla scatola della card.
     const menuOptions = React.useMemo(() => {
-        const sorts = availableSorts(coreSorts)
+        const sorts = SORTS
             .filter((s) => s !== sort)
             .map((s) => ({
                 value: 'casa-sort-' + s,
@@ -119,28 +105,28 @@ const CasaLibrary = ({ library, loadNextPage, notifications }) => {
                     setPref(s);
                 },
             }));
-        const types = library.selectable.types
-            .filter((x) => !x.selected && !(x.type === null && selectedType === null))
+        const types = [null, ...TYPES]
+            .filter((x) => x !== type)
             .map((x) => ({
-                value: 'casa-type-' + (x.type === null ? 'all' : x.type),
-                label: x.type === null ? t.string('CASA_ALL_TYPES') : t.string('CASA_ONLY') + ' ' + typeLabel(x.type),
+                value: 'casa-type-' + (x || 'all'),
+                label: x === null ? t.string('CASA_ALL_TYPES') : t.string('CASA_ONLY') + ' ' + typeLabel(x),
                 onSelect: () => {
                     focusGridStart.current = true;
-                    navigate(toPath(x.deepLinks.library), { replace: true });
+                    setType(x);
                 },
             }));
         return [
-            sorts.length > 0 ? { value: 'casa-sort', label: t.string('CASA_SORT_BY') + '…', children: sorts } : null,
-            types.length > 0 ? { value: 'casa-type', label: t.string('CASA_SHOW') + '…', children: types } : null,
-        ].filter(Boolean);
-    }, [coreSorts, sort, library.selectable.types, selectedType, sortLabel, typeLabel, t.string]);
+            { value: 'casa-sort', label: t.string('CASA_SORT_BY') + '…', children: sorts },
+            { value: 'casa-type', label: t.string('CASA_SHOW') + '…', children: types },
+        ];
+    }, [sort, type, sortLabel, typeLabel, t.string]);
 
     const wlTitle = t.string('CASA_WATCHLIST') + ' · ' + (watchlist ? watchlist.length : 0);
     const libTitle = [
-        t.string('CASA_LIBRARY'),
+        t.string('CASA_SEEN'),
         String(items.length),
         sortLabel(sort),
-        selectedType ? t.string('CASA_ONLY') + ' ' + typeLabel(selectedType.type) : null,
+        type ? t.string('CASA_ONLY') + ' ' + typeLabel(type) : null,
     ].filter(Boolean).join(' · ');
     const wlCatalog = React.useMemo(() => ({
         id: 'casa-watchlist',
@@ -173,8 +159,8 @@ const CasaLibrary = ({ library, loadNextPage, notifications }) => {
     }, [items]);
 
     // Focus d'ingresso: prima card della Watchlist, se no della griglia. Si
-    // aspetta la Watchlist fino a 500 ms (arriva dal backend, la library dal
-    // core); dopo si entra dove c'e' qualcosa.
+    // aspetta la Watchlist fino a 500 ms (arriva dal backend, come i Visti);
+    // dopo si entra dove c'e' qualcosa.
     const initialDone = React.useRef(false);
     React.useEffect(() => {
         if (initialDone.current) return undefined;
@@ -312,7 +298,7 @@ const CasaLibrary = ({ library, loadNextPage, notifications }) => {
         }
     }, []);
 
-    const { MetaRow, LibItem, Image } = components;
+    const { MetaRow, MetaItem, Image } = components;
     return (
         <div ref={scrollRef} className={classnames(styles['casa-library-scroll'], 'animation-fade-in')} onKeyDown={onKeyDown}>
             {
@@ -330,18 +316,17 @@ const CasaLibrary = ({ library, loadNextPage, notifications }) => {
             }
             <div data-casa-lib-header={''} className={styles['casa-lib-header']}>{libTitle}</div>
             {
-                library.selected !== null && items.length === 0 ?
+                history !== null && items.length === 0 ?
                     <div className={styles['message-container']}>
                         <Image className={styles['image']} src={require('/assets/images/empty.png')} alt={' '} />
-                        <div className={styles['message-label']}>{t.string('LIBRARY_EMPTY')}</div>
+                        <div className={styles['message-label']}>{t.string('CASA_SEEN_EMPTY')}</div>
                     </div>
                     :
                     <div data-casa-lib-grid={''} className={styles['casa-lib-grid']}>
-                        {items.map((libItem, index) => (
-                            // key = id, non indice: col menu aperto un riordino
-                            // (core, data di aggiunta) non deve spostare "Rimuovi"
-                            // su un altro titolo.
-                            <LibItem {...libItem} notifications={notifications} removable={true} casaExtraOptions={menuOptions} key={libItem._id || index} />
+                        {items.map((item) => (
+                            // key = id, non indice: un riordino col menu aperto
+                            // non deve spostare le azioni su un altro titolo.
+                            <MetaItem {...item} casaExtraOptions={menuOptions} key={item.id} />
                         ))}
                     </div>
             }
@@ -350,8 +335,6 @@ const CasaLibrary = ({ library, loadNextPage, notifications }) => {
 };
 
 CasaLibrary.propTypes = {
-    library: PropTypes.object.isRequired,
-    loadNextPage: PropTypes.func.isRequired,
     notifications: PropTypes.object,
 };
 

@@ -1,81 +1,58 @@
 // Copyright (C) 2017-2026 Smart code 203358507
 
-const { ADDED, availableSorts, resolveSort, isCoreSort, applySort, sortLabelKey } = require('../src/common/casaLibrarySort');
+const { SORTS, resolveSort, applySort, applyType, sortLabelKey } = require('../src/common/casaLibrarySort');
 
-describe('availableSorts', () => {
-    it('aggiunti di recente sempre primo, poi quelli del core in ordine fisso', () => {
-        expect(availableSorts(['name', 'lastwatched', 'timeswatched'])).toEqual([ADDED, 'lastwatched', 'name', 'timeswatched']);
-    });
-
-    it('un ordine nuovo del core va in coda invece di sparire', () => {
-        expect(availableSorts(['lastwatched', 'rating'])).toEqual([ADDED, 'lastwatched', 'rating']);
-    });
-
-    it('core assente o rotto: resta il nostro', () => {
-        expect(availableSorts(undefined)).toEqual([ADDED]);
-        expect(availableSorts([null, 3])).toEqual([ADDED]);
-    });
-});
+const item = (id, extra) => Object.assign({ id, name: id, type: 'movie', lastWatched: 0, timesWatched: 0 }, extra);
 
 describe('resolveSort', () => {
-    it('scelta salvata ancora valida = quella', () => {
-        expect(resolveSort('name', ['lastwatched', 'name'])).toBe('name');
-    });
-
-    it('scelta salvata sparita dal core (o mai fatta) = aggiunti di recente', () => {
-        expect(resolveSort('rating', ['lastwatched'])).toBe(ADDED);
-        expect(resolveSort(null, ['lastwatched'])).toBe(ADDED);
-    });
-});
-
-describe('isCoreSort', () => {
-    it('solo il nostro non passa dal core', () => {
-        expect(isCoreSort(ADDED)).toBe(false);
-        expect(isCoreSort('name')).toBe(true);
+    it('scelta salvata valida = quella; vecchia o assente = visti di recente', () => {
+        expect(resolveSort('name')).toBe('name');
+        expect(resolveSort('added')).toBe('lastwatched');
+        expect(resolveSort(null)).toBe('lastwatched');
     });
 });
 
 describe('applySort', () => {
-    const item = (id) => ({ _id: id });
-    const added = {
-        akira: Date.parse('2017-09-16T17:51:25.620Z'),
-        hope: Date.parse('2026-11-08T07:45:16.743Z'),
-        rider: Date.parse('2026-11-05T11:31:16.550Z'),
-    };
+    const list = [
+        item('Heat', { lastWatched: 100, timesWatched: 1 }),
+        item('akira', { lastWatched: 300, timesWatched: 1 }),
+        item('Zelig', { lastWatched: 200, timesWatched: 5 }),
+    ];
 
-    it('aggiunti di recente: il piu nuovo prima', () => {
-        const out = applySort([item('akira'), item('hope'), item('rider')], ADDED, added);
-        expect(out.map((i) => i._id)).toEqual(['hope', 'rider', 'akira']);
+    it('visti di recente: ultima visione prima', () => {
+        expect(applySort(list, 'lastwatched').map((i) => i.id)).toEqual(['akira', 'Zelig', 'Heat']);
     });
 
-    it('senza data nella mappa = aggiunto dopo la cache del backend: in cima', () => {
-        const out = applySort([item('akira'), item('nuovo'), item('hope')], ADDED, added);
-        expect(out.map((i) => i._id)).toEqual(['nuovo', 'hope', 'akira']);
+    it('titolo A-Z senza badare alle maiuscole, e Z-A', () => {
+        expect(applySort(list, 'name').map((i) => i.id)).toEqual(['akira', 'Heat', 'Zelig']);
+        expect(applySort(list, 'namereverse').map((i) => i.id)).toEqual(['Zelig', 'Heat', 'akira']);
     });
 
-    it('mappa vuota o assente: ordine del core, nessuna data inventata', () => {
-        const list = [item('akira'), item('hope')];
-        expect(applySort(list, ADDED, {})).toBe(list);
-        expect(applySort(list, ADDED, undefined)).toBe(list);
+    it('piu visti; a parita la visione piu recente', () => {
+        expect(applySort(list, 'timeswatched').map((i) => i.id)).toEqual(['Zelig', 'akira', 'Heat']);
     });
 
-    it('ordine del core: lista intatta', () => {
-        const list = [item('hope'), item('akira')];
-        expect(applySort(list, 'name', added)).toBe(list);
+    it('non muta la lista ricevuta', () => {
+        applySort(list, 'name');
+        expect(list.map((i) => i.id)).toEqual(['Heat', 'akira', 'Zelig']);
     });
 
-    it('non muta la lista del core', () => {
-        const list = [item('akira'), item('hope')];
-        applySort(list, ADDED, added);
-        expect(list.map((i) => i._id)).toEqual(['akira', 'hope']);
+    it('lista assente: vuota', () => {
+        expect(applySort(undefined, 'name')).toEqual([]);
+    });
+});
+
+describe('applyType', () => {
+    it('null = tutto, altrimenti solo quel tipo', () => {
+        const l = [item('a'), item('b', { type: 'series' })];
+        expect(applyType(l, null)).toHaveLength(2);
+        expect(applyType(l, 'series').map((i) => i.id)).toEqual(['b']);
     });
 });
 
 describe('sortLabelKey', () => {
-    it('chiave in casaStrings per ogni ordine noto', () => {
+    it('chiave in casaStrings per ogni ordine', () => {
         const strings = require('../src/common/casaStrings');
-        for (const s of availableSorts(['lastwatched', 'name', 'namereverse', 'timeswatched', 'watched', 'notwatched'])) {
-            expect(typeof strings[sortLabelKey(s)]).toBe('string');
-        }
+        for (const s of SORTS) expect(typeof strings[sortLabelKey(s)]).toBe('string');
     });
 });

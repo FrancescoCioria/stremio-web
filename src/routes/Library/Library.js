@@ -212,7 +212,7 @@ const Library = ({ model }) => {
         return (
             <MainNavBars className={styles['library-container']} route={model}>
                 <div className={styles['library-content']}>
-                    <CasaLibrary library={library} loadNextPage={loadNextPage} notifications={notifications} />
+                    <CasaLibrary notifications={notifications} />
                 </div>
             </MainNavBars>
         );

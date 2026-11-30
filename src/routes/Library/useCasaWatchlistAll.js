@@ -5,16 +5,15 @@
 // Watching invece aspetta l'uscita digitale). Sorgente: launcher-backend,
 // come la riga della home (useCasaWatchlist, il perche' in casaWatchlist.js).
 //
-// Ritorna `{ items, added }`: `items` = card della riga, `null` finche' non
-// arriva (la pagina non decide il focus d'ingresso su una lista che non
-// conosce); `added` = data di aggiunta per titolo della library (ordine
-// "aggiunti di recente"). Errore di rete = si tiene cio' che si mostra.
+// Ritorna le card della riga, `null` finche' non arrivano (la pagina non
+// decide il focus d'ingresso su una lista che non conosce). Errore di rete =
+// si tiene cio' che si mostra.
 
 const React = require('react');
 const { EVENT, fetchWatchlist, toRowItem } = require('stremio/common/casaWatchlist');
 
 const useCasaWatchlistAll = () => {
-    const [state, setState] = React.useState({ items: null, added: {} });
+    const [items, setItems] = React.useState(null);
 
     const reload = React.useCallback(async () => {
         try {
@@ -23,9 +22,9 @@ const useCasaWatchlistAll = () => {
                 .filter((e) => e && typeof e.id === 'string')
                 .map(toRowItem)
                 .sort((a, b) => b.casaAddedAt - a.casaAddedAt);
-            setState({ items: rows, added: list.added });
+            setItems(rows);
         } catch (_e) {
-            setState((prev) => (prev.items === null ? { items: [], added: prev.added } : prev));
+            setItems((prev) => prev ?? []);
         }
     }, []);
 
@@ -45,7 +44,7 @@ const useCasaWatchlistAll = () => {
         };
     }, [reload]);
 
-    return state;
+    return items;
 };
 
 module.exports = useCasaWatchlistAll;
