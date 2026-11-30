@@ -108,8 +108,9 @@ const Player = () => {
     const settingsWithCasaLanguage = React.useMemo(() => ({
         ...settings,
         audioLanguage: casaLanguage.audioLanguage ?? settings.audioLanguage,
-        subtitlesLanguage: casaLanguage.subtitlesLanguage ?? settings.subtitlesLanguage,
-    }), [settings, casaLanguage.audioLanguage, casaLanguage.subtitlesLanguage]);
+        // null = sottotitoli spenti per useSubtitles (titolo in italiano).
+        subtitlesLanguage: casaLanguage.subtitlesOff ? null : (casaLanguage.subtitlesLanguage ?? settings.subtitlesLanguage),
+    }), [settings, casaLanguage.audioLanguage, casaLanguage.subtitlesLanguage, casaLanguage.subtitlesOff]);
 
     const routeFocused = useRouteFocused();
     const platform = usePlatform();

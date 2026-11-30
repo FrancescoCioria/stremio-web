@@ -5,11 +5,13 @@
 // 2026-07-18). Il default di Stremio e' una lingua fissa nelle impostazioni, che
 // non puo' andare bene sia per una serie italiana sia per un anime giapponese.
 //
-// REGOLA (decisa dall'utente):
+// REGOLA (decisa dall'utente; sub italiani spenti dal 30/11/2026):
 //   audio = lingua ORIGINALE
-//   sub   = originale se la capiamo (it/en/fr), altrimenti italiano
-// Quindi: serie italiana -> tutto italiano; anime -> audio giapponese + sub
-// italiani; film inglese -> tutto inglese.
+//   sub   = SPENTI se l'originale e' l'italiano, originale se la capiamo
+//           (en/fr), altrimenti italiano
+// Quindi: serie italiana -> audio italiano senza sub; anime -> audio
+// giapponese + sub italiani; film inglese -> tutto inglese. La decide il
+// backend (language_prefs.ts); "spenti" arriva come `subtitles: "off"`.
 //
 // ⚠️ IL DEFAULT VALE SOLO AL PRIMO AVVIO. Appena l'utente sceglie qualcosa, la
 // sua scelta comanda e viene ricordata per TUTTO IL TITOLO — anche fra un anno,
@@ -27,6 +29,8 @@
 
 const React = require('react');
 const { casaBackendUrl } = require('stremio/common/casaBackend');
+
+const SUBTITLES_OFF = 'off';
 
 // `tt1234567:1:4` -> `tt1234567`. La preferenza e' della SERIE, non dell'episodio.
 const metaIdFrom = (id) => {
@@ -77,9 +81,14 @@ const useCasaTitleLanguage = (player, type) => {
         });
     }, []);
 
+    const subtitlesOff = choice?.subtitles === SUBTITLES_OFF;
     return {
         audioLanguage: choice?.audio ?? null,
-        subtitlesLanguage: choice?.subtitles ?? null,
+        // `subtitlesOff`: sottotitoli spenti per questo titolo (in italiano).
+        // ⚠️ Non si puo' esprimere con `subtitlesLanguage: null`: null vuol dire
+        // "nessuna idea" e Player ripiega sulla lingua delle impostazioni.
+        subtitlesOff,
+        subtitlesLanguage: subtitlesOff ? null : (choice?.subtitles ?? null),
         rememberAudioLanguage: React.useCallback(function(lang) {
             if (lang) remember({ audio: lang });
         }, [remember]),
