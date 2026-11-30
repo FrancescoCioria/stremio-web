@@ -178,3 +178,55 @@ describe('awaiting (in attesa del prossimo episodio)', () => {
         expect(mergeWatchlist(cw, [], {}, undefined)).toBe(cw);
     });
 });
+
+describe('addToLibraryAndWatchlist / removeFromLibraryAndWatchlist', () => {
+    const { addToLibraryAndWatchlist, removeFromLibraryAndWatchlist } = require('../src/common/casaWatchlist');
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+    let calls;
+    let hadWindow;
+    beforeEach(() => {
+        calls = [];
+        hadWindow = typeof global.window !== 'undefined';
+        if (!hadWindow) global.window = { location: { hostname: 'tv' }, dispatchEvent: () => true };
+        global.fetch = jest.fn((url, opts) => {
+            calls.push({ url, method: opts && opts.method, body: opts && opts.body && JSON.parse(opts.body) });
+            return Promise.resolve({ ok: true });
+        });
+    });
+    afterEach(() => {
+        delete global.fetch;
+        if (!hadWindow) delete global.window;
+    });
+    const fakeCore = () => {
+        const sent = [];
+        return { sent, transport: { dispatch: (a) => sent.push(a) } };
+    };
+
+    it('Aggiungi: library del core E watchlist del backend', async () => {
+        const core = fakeCore();
+        addToLibraryAndWatchlist(core, { id: 'tt1', type: 'movie', name: 'Hope', poster: 'p', posterShape: 'poster', extra: 1 });
+        await flush();
+        expect(core.sent).toEqual([{ action: 'Ctx', args: { action: 'AddToLibrary', args: expect.objectContaining({ id: 'tt1' }) } }]);
+        expect(calls).toHaveLength(1);
+        expect(calls[0].method).toBe('POST');
+        expect(calls[0].url).toMatch(/\/stremio-addon\/watchlist$/);
+        expect(calls[0].body).toEqual({ id: 'tt1', type: 'movie', name: 'Hope', poster: 'p', posterShape: 'poster' });
+    });
+
+    it('Rimuovi: da tutte e due', async () => {
+        const core = fakeCore();
+        removeFromLibraryAndWatchlist(core, 'tt1');
+        await flush();
+        expect(core.sent).toEqual([{ action: 'Ctx', args: { action: 'RemoveFromLibrary', args: 'tt1' } }]);
+        expect(calls).toEqual([expect.objectContaining({ method: 'DELETE', url: expect.stringMatching(/\/watchlist\/tt1$/) })]);
+    });
+
+    it('senza id non fa niente', async () => {
+        const core = fakeCore();
+        addToLibraryAndWatchlist(core, null);
+        removeFromLibraryAndWatchlist(core, undefined);
+        await flush();
+        expect(core.sent).toEqual([]);
+        expect(calls).toEqual([]);
+    });
+});

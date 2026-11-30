@@ -214,6 +214,36 @@ const removeFromWatchlist = async (id) => {
     }
 };
 
+// "Aggiungi" alla library = anche in Watchlist; "Rimuovi" = da tutte e due.
+// UN posto per la decisione, usato dal pulsante della pagina titolo, da
+// Discover e dal menu delle card della Library.
+//
+// Perche' (Francesco 30/11/2026): Carolina segnava i titoli col pulsante
+// grosso "Aggiungi" della pagina torrent pensando che fosse la watchlist,
+// ed e' giusto pensarlo; quel pulsante scriveva solo la library Stremio,
+// che sulla home non si vede (5 titoli persi cosi' fra il 5 e l'8/11).
+// La library resta scritta: alle serie serve per le notifiche dei nuovi
+// episodi. Un titolo gia' iniziato esce dalla Watchlist alla prima
+// riconciliazione del backend (watchlist.ts::hasLeftWatchlist), quindi
+// aggiungere una serie in corso non sporca la riga.
+const addToLibraryAndWatchlist = (core, metaItem) => {
+    if (!metaItem || typeof metaItem.id !== 'string') return;
+    core.transport.dispatch({
+        action: 'Ctx',
+        args: { action: 'AddToLibrary', args: metaItem }
+    });
+    void addToWatchlist(metaItem);
+};
+
+const removeFromLibraryAndWatchlist = (core, id) => {
+    if (typeof id !== 'string') return;
+    core.transport.dispatch({
+        action: 'Ctx',
+        args: { action: 'RemoveFromLibrary', args: id }
+    });
+    void removeFromWatchlist(id);
+};
+
 module.exports = {
     CASA_WATCHLIST,
     CASA_AWAITING,
@@ -225,4 +255,6 @@ module.exports = {
     fetchWatchlist,
     addToWatchlist,
     removeFromWatchlist,
+    addToLibraryAndWatchlist,
+    removeFromLibraryAndWatchlist,
 };

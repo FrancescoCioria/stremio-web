@@ -8,6 +8,7 @@ const { useCore } = require('stremio/core');
 const { useContentGamepadNavigation } = require('stremio/services/GamepadNavigation');
 const { withCoreSuspender, useProfile } = require('stremio/common');
 const { backdropFor } = require('stremio/common/casaBackdrop');
+const { addToLibraryAndWatchlist, removeFromLibraryAndWatchlist } = require('stremio/common/casaWatchlist');
 const CasaBackdrop = require('./CasaBackdrop');
 // TV fork: niente HorizontalNavBar (nessuna top bar su TV).
 const { VerticalNavBar, DelayedRenderer, Image, MetaPreview, ModalDialog } = require('stremio/components');
@@ -191,26 +192,14 @@ const MetaDetails = () => {
             return;
         }
 
-        core.transport.dispatch({
-            action: 'Ctx',
-            args: {
-                action: 'AddToLibrary',
-                args: metaDetails.metaItem.content.content
-            }
-        });
+        addToLibraryAndWatchlist(core, metaDetails.metaItem.content.content);
     }, [metaDetails]);
     const removeFromLibrary = React.useCallback(() => {
         if (metaDetails.metaItem === null || metaDetails.metaItem.content.type !== 'Ready') {
             return;
         }
 
-        core.transport.dispatch({
-            action: 'Ctx',
-            args: {
-                action: 'RemoveFromLibrary',
-                args: metaDetails.metaItem.content.content.id
-            }
-        });
+        removeFromLibraryAndWatchlist(core, metaDetails.metaItem.content.content.id);
     }, [metaDetails]);
     const toggleWatched = React.useCallback(() => {
         if (metaDetails.metaItem === null || metaDetails.metaItem.content.type !== 'Ready') {

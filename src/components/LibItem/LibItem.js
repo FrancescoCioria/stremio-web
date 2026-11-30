@@ -9,6 +9,7 @@ const MetaItem = require('stremio/components/MetaItem');
 const { posterFallback } = require('stremio/common/casaPoster');
 const { t } = require('i18next');
 const { casaBeacon } = require('stremio/common/casaBackend');
+const { removeFromLibraryAndWatchlist } = require('stremio/common/casaWatchlist');
 const { fetchSeriesVideos } = require('stremio/common/casaMetaCache');
 const { decideCreditsSkip, needsCreditsCheck, isNotificationOnly, durationFor } = require('stremio/common/casaCreditsSkip');
 
@@ -134,16 +135,7 @@ const LibItem = ({ _id, removable, notifications, watched, casaDuration, ...prop
                     break;
                 }
                 case 'remove': {
-                    if (typeof _id === 'string') {
-                        core.transport.dispatch({
-                            action: 'Ctx',
-                            args: {
-                                action: 'RemoveFromLibrary',
-                                args: _id
-                            }
-                        });
-                    }
-
+                    removeFromLibraryAndWatchlist(core, _id);
                     break;
                 }
             }

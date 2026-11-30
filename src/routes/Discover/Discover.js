@@ -9,6 +9,7 @@ const { default: Icon } = require('@stremio/stremio-icons/react');
 const { useCore } = require('stremio/core');
 const { CONSTANTS, useBinaryState, useOnScrollToBottom, withCoreSuspender } = require('stremio/common');
 const { AddonDetailsModal, Button, DelayedRenderer, Image, MainNavBars, MetaItem, MetaPreview, ModalDialog, MultiselectMenu } = require('stremio/components');
+const { addToLibraryAndWatchlist, removeFromLibraryAndWatchlist } = require('stremio/common/casaWatchlist');
 const useDiscover = require('./useDiscover');
 const useSelectableInputs = require('./useSelectableInputs');
 const styles = require('./styles');
@@ -58,26 +59,14 @@ const Discover = () => {
             return;
         }
 
-        core.transport.dispatch({
-            action: 'Ctx',
-            args: {
-                action: 'AddToLibrary',
-                args: selectedMetaItem
-            }
-        });
+        addToLibraryAndWatchlist(core, selectedMetaItem);
     }, [selectedMetaItem]);
     const removeFromLibrary = React.useCallback(() => {
         if (selectedMetaItem === null) {
             return;
         }
 
-        core.transport.dispatch({
-            action: 'Ctx',
-            args: {
-                action: 'RemoveFromLibrary',
-                args: selectedMetaItem.id
-            }
-        });
+        removeFromLibraryAndWatchlist(core, selectedMetaItem.id);
     }, [selectedMetaItem]);
     const toggleWatched = React.useCallback(() => {
         if (selectedMetaItem === null) {
