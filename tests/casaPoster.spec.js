@@ -1,4 +1,4 @@
-const { posterFallback } = require('../src/common/casaPoster');
+const { posterFallback, posterRetry } = require('../src/common/casaPoster');
 
 describe('posterFallback', () => {
     test('poster presente: resta quello', () => {
@@ -10,5 +10,17 @@ describe('posterFallback', () => {
     });
     test('id non IMDb: niente da inventare', () => {
         expect(posterFallback(null, 'kitsu:1')).toBe(null);
+    });
+});
+
+describe('posterRetry', () => {
+    test('poster salvato rotto, id IMDb: metahub', () => {
+        expect(posterRetry('https://images-na.ssl-images-amazon.com/images/M/x.jpg', 'tt0449467')).toBe('https://images.metahub.space/poster/small/tt0449467/img');
+    });
+    test('era gia metahub: niente secondo giro (niente loop)', () => {
+        expect(posterRetry('https://images.metahub.space/poster/small/tt0449467/img', 'tt0449467')).toBe(null);
+    });
+    test('id non IMDb: niente', () => {
+        expect(posterRetry('https://x/p.jpg', 'yt_id:UC1')).toBe(null);
     });
 });

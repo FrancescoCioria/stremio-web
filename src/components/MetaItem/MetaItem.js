@@ -9,6 +9,7 @@ const { default: Icon } = require('@stremio/stremio-icons/react');
 const { useNavigateWithOrigin } = require('stremio-router');
 const { useCore } = require('stremio/core');
 const { CASA_WATCHLIST, addToWatchlist, removeFromWatchlist } = require('stremio/common/casaWatchlist');
+const { posterRetry } = require('stremio/common/casaPoster');
 const { default: Button } = require('stremio/components/Button');
 const { default: Image } = require('stremio/components/Image');
 const Multiselect = require('stremio/components/Multiselect');
@@ -316,12 +317,21 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
         }
     }, [menuOnSelect, closeCtxMenu, ctxMenuOnClose, casaOnSelect, extraOptions, ctxSub]);
     const { inCinema } = useTitleAvailability(type, id);
-    const renderPosterFallback = React.useCallback(() => (
+    const renderPosterIcon = React.useCallback(() => (
         <Icon
             className={styles['placeholder-icon']}
             name={ICON_FOR_TYPE.has(type) ? ICON_FOR_TYPE.get(type) : ICON_FOR_TYPE.get('other')}
         />
     ), [type]);
+    // Poster che non carica (indirizzo morto salvato nella library): prima di
+    // arrendersi all'icona si riprova col poster metahub del titolo (casaPoster.js).
+    const retryPoster = posterRetry(poster, id);
+    const renderPosterFallback = React.useCallback(() => (
+        retryPoster ?
+            <Image className={styles['poster-image']} src={retryPoster} alt={' '} renderFallback={renderPosterIcon} />
+            :
+            renderPosterIcon()
+    ), [retryPoster, renderPosterIcon]);
     const renderMenuLabelContent = React.useCallback(() => (
         <Icon className={styles['icon']} name={'more-vertical'} />
     ), []);
