@@ -13,6 +13,7 @@ const { DelayedRenderer, Chips, Image, MainNavBars, LibItem, MultiselectMenu } =
 const { default: Placeholder } = require('./Placeholder');
 const useLibrary = require('./useLibrary');
 const useSelectableInputs = require('./useSelectableInputs');
+const CasaLibrary = require('./CasaLibrary');
 const styles = require('./styles');
 
 const SCROLL_TO_BOTTOM_TRESHOLD = 400;
@@ -66,6 +67,10 @@ const Library = ({ model }) => {
         }
     }, [profile.auth, library.selected]);
     React.useEffect(() => {
+        // Casa: la Library nostra tiene l'URL allineato da se' (ordine
+        // ricordato, CasaLibrary.js). Questo riportava l'URL all'ordine di
+        // PRIMA subito dopo il cambio: lista non riordinata, titolo che mente.
+        if (model === 'library') return;
         if (!library.selected?.type && typeSelect.value) {
             navigate(toPath(typeSelect.value));
         }
@@ -201,6 +206,17 @@ const Library = ({ model }) => {
         }, 500);
         return () => clearTimeout(tid);
     }, [library.catalog?.length]);
+    // Casa: la Library e' una pagina nostra (riga Watchlist + griglia, ordine
+    // dal menu della card). Continue Watching resta la pagina di prima.
+    if (model === 'library' && profile.auth !== null) {
+        return (
+            <MainNavBars className={styles['library-container']} route={model}>
+                <div className={styles['library-content']}>
+                    <CasaLibrary library={library} loadNextPage={loadNextPage} notifications={notifications} />
+                </div>
+            </MainNavBars>
+        );
+    }
     return (
         <MainNavBars className={styles['library-container']} route={model}>
             {

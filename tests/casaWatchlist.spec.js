@@ -15,7 +15,7 @@ describe('normalizeWatchlist', () => {
 
     it('forme rotte -> liste vuote, nessuna eccezione', () => {
         for (const bad of [null, undefined, 'x', 42, { items: 'no', activity: 'no', awaiting: {}, durations: 'no' }]) {
-            expect(normalizeWatchlist(bad)).toEqual({ items: [], activity: {}, awaiting: [], durations: {} });
+            expect(normalizeWatchlist(bad)).toEqual({ items: [], activity: {}, awaiting: [], durations: {}, added: {} });
         }
     });
 });

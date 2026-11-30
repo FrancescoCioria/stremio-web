@@ -209,3 +209,63 @@
         }
     }
 }
+// Casa: pagina Library a righe come i Giochi del launcher (CasaLibrary.js).
+// Riga Watchlist = MetaRow della home (stesse card, stessa rail); griglia
+// sotto con card larghe QUANTO quelle della riga, cosi' le due parti si
+// leggono come una pagina sola.
+.library-container .library-content {
+    .casa-library-scroll {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        // Spazio sotto l'ultima fila: la riga piu' in basso puo' salire.
+        padding: 1.5rem 0 8rem 0;
+
+        .casa-wl-row {
+            overflow: visible;
+            padding: 0 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .casa-lib-header {
+            padding: 0 2rem;
+            max-height: 2.4em;
+            font-size: 2.1rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            color: var(--primary-foreground-color);
+            scroll-margin-top: 1rem;
+
+            :global(html.casa-tv) & {
+                font-size: 2.35rem;
+            }
+        }
+
+        .casa-lib-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, 14rem);
+            grid-auto-rows: max-content;
+            gap: 1rem;
+            // Spazio per la scale(1.16) della card a fuoco (come le rail).
+            padding: 1.5rem 2rem;
+            overflow: visible;
+
+            > * {
+                scroll-margin-top: 5rem;
+                scroll-margin-bottom: 2rem;
+            }
+
+            // Come la vecchia griglia: niente 3 pallini, il menu e' il tasto Menu.
+            [class*="menu-label-container"] {
+                opacity: 0 !important;
+                pointer-events: auto;
+            }
+        }
+
+        .message-container {
+            padding: 4rem;
+        }
+    }
+}

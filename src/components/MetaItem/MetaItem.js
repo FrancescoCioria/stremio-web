@@ -19,6 +19,7 @@ const styles = require('./styles');
 
 // TV/Casa: azioni "distruttive" evidenziate in rosso nel menu contestuale.
 const CASA_DANGER_OPTIONS = ['remove', 'casa-watchlist-remove'];
+const NO_EXTRA_OPTIONS = [];
 
 // TV/Casa: menu contestuale della card. UNA sola strada di apertura, l'evento
 // `contextmenu`: tasto destro del mouse, oppure tasto Menu del telecomando che
@@ -127,7 +128,7 @@ CasaContextMenu.propTypes = {
     onClose: PropTypes.func
 };
 
-const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, posterChangeCursor, progress, newVideos, options, deepLinks, dataset, optionOnSelect, onDismissClick, onPlayClick, watched, ...props }) => {
+const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, posterChangeCursor, progress, newVideos, options, deepLinks, dataset, optionOnSelect, onDismissClick, onPlayClick, watched, casaExtraOptions, ...props }) => {
     const { t } = useTranslation();
     const { navigateWithOrigin } = useNavigateWithOrigin();
     const [menuOpen, onMenuOpen, onMenuClose] = useBinaryState(false);
@@ -146,18 +147,28 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
     // pallini nella barra del titolo) continua a leggere `options`, cosi' non
     // spunta un pulsante nuovo su ogni card della home. Il menu contestuale
     // (tasto Menu del telecomando / click destro) legge queste.
+    // `casaExtraOptions`: voci della PAGINA, non della card (es. "Ordina per…"
+    // nella Library, come "Ordina per" della pagina Giochi del launcher), in
+    // coda. Ognuna porta il suo `onSelect`: non passano da `optionOnSelect`.
+    const extraOptions = Array.isArray(casaExtraOptions) ? casaExtraOptions : NO_EXTRA_OPTIONS;
     const ctxOptions = React.useMemo(() => {
-        if (Array.isArray(options) && options.length > 0) return options;
-        if (typeof id !== 'string' || typeof type !== 'string') return [];
-        return [
+        let base;
+        if (Array.isArray(options) && options.length > 0) base = options;
+        else if (typeof id !== 'string' || typeof type !== 'string') base = [];
+        else base = [
             inWatchlist ?
                 { label: 'Togli da Watchlist', value: 'casa-watchlist-remove' }
                 :
                 { label: 'Watchlist', value: 'casa-watchlist-add' },
             { label: 'Segna come visto', value: 'casa-mark-watched' },
         ];
-    }, [options, inWatchlist, id, type]);
+        return extraOptions.length > 0 ? [...base, ...extraOptions] : base;
+    }, [options, inWatchlist, id, type, extraOptions]);
     const hasOptions = Array.isArray(ctxOptions) && ctxOptions.length > 0;
+    // Sottomenu di una voce extra con `children` (es. "Ordina per…"): prende il
+    // posto del menu nella stessa scatola. Il menu vive DENTRO la card, che
+    // ritaglia: dieci voci in fila uscivano sotto e a destra.
+    const [ctxSub, setCtxSub] = React.useState(null);
     // Azioni Casa. Ritorna true se ha gestito il valore, cosi' il chiamante sa
     // di non doverlo passare a `optionOnSelect` (che sulle card di catalogo non
     // esiste nemmeno).
@@ -248,6 +259,7 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
         }
     }, [dataset, optionOnSelect]);
     const ctxMenuOnClose = React.useCallback(() => {
+        setCtxSub(null);
         closeCtxMenu();
         // Riporta il focus sulla card: se restasse sul menu smontato cadrebbe sul
         // body e la nav a frecce del Board si bloccherebbe.
@@ -264,6 +276,17 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
         openCtxMenu();
     }, [hasOptions, openCtxMenu]);
     const ctxMenuOnSelect = React.useCallback((value, event) => {
+        const extra = (ctxSub || extraOptions).find((o) => o.value === value);
+        if (extra && Array.isArray(extra.children)) {
+            setCtxSub(extra.children);
+            return;
+        }
+        if (extra) {
+            setCtxSub(null);
+            ctxMenuOnClose();
+            if (typeof extra.onSelect === 'function') extra.onSelect();
+            return;
+        }
         // Azioni distruttive: la card sparisce dalla riga. Sposta il focus su una
         // card vicina PRIMA che smonti (in-row, poi riga adiacente come fallback),
         // altrimenti il focus cade sul body e le frecce del Board smettono di
@@ -291,7 +314,7 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
         if (!casaOnSelect(value)) {
             menuOnSelect({ value, reactEvent: event, nativeEvent: event.nativeEvent });
         }
-    }, [menuOnSelect, closeCtxMenu, ctxMenuOnClose, casaOnSelect]);
+    }, [menuOnSelect, closeCtxMenu, ctxMenuOnClose, casaOnSelect, extraOptions, ctxSub]);
     const { inCinema } = useTitleAvailability(type, id);
     const renderPosterFallback = React.useCallback(() => (
         <Icon
@@ -376,7 +399,8 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
                 {
                     ctxMenuOpen && hasOptions ?
                         <CasaContextMenu
-                            options={ctxOptions}
+                            key={ctxSub ? 'sub' : 'main'}
+                            options={ctxSub || ctxOptions}
                             onSelect={ctxMenuOnSelect}
                             onClose={ctxMenuOnClose}
                         />
@@ -433,6 +457,12 @@ MetaItem.propTypes = {
     }),
     dataset: PropTypes.object,
     optionOnSelect: PropTypes.func,
+    casaExtraOptions: PropTypes.arrayOf(PropTypes.shape({
+        value: PropTypes.string,
+        label: PropTypes.string,
+        onSelect: PropTypes.func,
+        children: PropTypes.array
+    })),
     onDismissClick: PropTypes.func,
     onPlayClick: PropTypes.func,
     onClick: PropTypes.func,

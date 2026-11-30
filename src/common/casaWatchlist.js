@@ -164,13 +164,18 @@ const normalizeWatchlist = (j) => ({
     // Durata del video corrente per titolo: titoli di coda in minuti
     // (casaCreditsSkip.js). Assente con un backend vecchio -> {}.
     durations: j && j.durations && typeof j.durations === 'object' ? j.durations : {},
+    // Data di aggiunta per titolo della library (solo `?all=1`): ordine
+    // "aggiunti di recente" della pagina Library (casaLibrarySort.js).
+    added: j && j.added && typeof j.added === 'object' ? j.added : {},
 });
 
 // ⚠️ Un errore HTTP LANCIA, non torna vuoto: il chiamante tiene cio' che sta
 // mostrando. Una lista vuota qui farebbe sparire le card (e cancellerebbe la
 // copia salvata con cui la riga si disegna all'avvio).
-const fetchWatchlist = async () => {
-    const url = casaBackendUrl('/stremio-addon/watchlist');
+// `all`: la lista INTERA, film solo al cinema compresi (pagina Library). Senza,
+// quella per Continue Watching, che li nasconde fino all'uscita digitale.
+const fetchWatchlist = async ({ all = false } = {}) => {
+    const url = casaBackendUrl('/stremio-addon/watchlist' + (all ? '?all=1' : ''));
     if (!url) return EMPTY_LIST;
     const r = await fetch(url, { cache: 'no-store' });
     if (!r.ok) throw new Error('watchlist HTTP ' + r.status);
