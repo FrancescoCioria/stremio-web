@@ -298,6 +298,55 @@
             background-color: hsl(15, 75%, 50%);
         }
 
+        /* Casa: bollino "TOP" (consigliato) — pill scura, bordo e scritta oro,
+         * corona; filo oro intorno al poster. Stile "Premium" scelto da
+         * Francesco il 2026-12-01. In alto a SINISTRA: a destra c'e' "Al
+         * Cinema". Prima era disegnato dentro l'immagine dal backend
+         * (useCasaPicks.js spiega perche' non piu'). */
+        @casa-gold: #e2b65c;
+
+        &.casa-pick::after {
+            content: '';
+            z-index: 1;
+            position: absolute;
+            inset: 0;
+            border: 2px solid fade(@casa-gold, 75%);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+
+        .top-pill {
+            z-index: 2;
+            position: absolute;
+            top: 0.5rem;
+            left: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.2rem 0.5rem;
+            font-size: 0.75rem;
+
+            :global(html.casa-tv) & {
+                padding: 0.25rem 0.55rem;
+                font-size: 0.9rem;
+            }
+            font-weight: 700;
+            letter-spacing: 0.06rem;
+            white-space: nowrap;
+            color: #f0cd7e;
+            background-color: rgba(20, 18, 16, 0.82);
+            border: 1px solid fade(@casa-gold, 85%);
+            border-radius: 0.4rem;
+            box-shadow: 0 0.15rem 0.4rem rgba(0, 0, 0, 0.45);
+            pointer-events: none;
+
+            .top-crown {
+                width: 1.1em;
+                height: 0.85em;
+                fill: currentColor;
+            }
+        }
+
         // Azzurro Prime, identico alla tile "Prime Video" del launcher (#0779ff):
         // "incluso gratis su Prime IT".
 

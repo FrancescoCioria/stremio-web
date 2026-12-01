@@ -15,6 +15,7 @@ const { default: Image } = require('stremio/components/Image');
 const Multiselect = require('stremio/components/Multiselect');
 const useBinaryState = require('stremio/common/useBinaryState');
 const useTitleAvailability = require('stremio/common/useTitleAvailability');
+const useCasaPick = require('stremio/common/useCasaPicks');
 const { ICON_FOR_TYPE } = require('stremio/common/CONSTANTS');
 const styles = require('./styles');
 
@@ -317,6 +318,10 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
         }
     }, [menuOnSelect, closeCtxMenu, ctxMenuOnClose, casaOnSelect, extraOptions, ctxSub]);
     const { inCinema } = useTitleAvailability(type, id);
+    // Bollino "TOP" (consigliato, deciso dal backend). Non su Continue
+    // watching (`onDismissClick`: lo stai gia' guardando, e in alto a sinistra
+    // c'e' la X) ne' sui titoli visti: dice "guarda questo".
+    const casaPick = useCasaPick(id) && !onDismissClick && !watched;
     const renderPosterIcon = React.useCallback(() => (
         <Icon
             className={styles['placeholder-icon']}
@@ -337,7 +342,7 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
     ), []);
     return (
         <Button ref={cardRef} title={name} href={href} {...filterInvalidDOMProps(props)} className={classnames(className, styles['meta-item-container'], styles['poster-shape-poster'], styles[`poster-shape-${posterShape}`], { 'active': menuOpen || ctxMenuOpen })} onClick={metaItemOnClick} onContextMenu={cardOnContextMenu}>
-            <div className={classnames(styles['poster-container'], { 'poster-change-cursor': posterChangeCursor })}>
+            <div className={classnames(styles['poster-container'], { 'poster-change-cursor': posterChangeCursor, [styles['casa-pick']]: casaPick })}>
                 {
                     onDismissClick ?
                         <div title={'Azzera'} className={styles['dismiss-icon-layer']} onClick={onDismissClick}>
@@ -400,6 +405,20 @@ const MetaItem = React.memo(({ className, type, id, name, poster, posterShape, p
                 {/* Casa: la pill "Prime" e' stata TOLTA il 2026-09-27 (richiesta
                     utente): la piattaforma ora la dice il bollino nell'hero.
                     Il dato `onPrime` arriva ancora dal backend. */}
+                {
+                    casaPick ?
+                        <div className={styles['top-pill']}>
+                            <svg className={styles['top-crown']} viewBox={'0 0 24 18'} aria-hidden={'true'}>
+                                <path d={'M2 5l5 5 5-7 5 7 5-5-2 12H4z'} />
+                                <circle cx={'2'} cy={'4'} r={'2'} />
+                                <circle cx={'12'} cy={'2'} r={'2'} />
+                                <circle cx={'22'} cy={'4'} r={'2'} />
+                            </svg>
+                            {t('CASA_TOP')}
+                        </div>
+                        :
+                        null
+                }
                 {
                     inCinema ?
                         <div className={styles['in-cinema-pill']}>{t('CASA_IN_CINEMA')}</div>

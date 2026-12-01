@@ -7,6 +7,7 @@
 // chiave qui + `t('CASA_...')` nel componente.
 module.exports = {
     CASA_IN_CINEMA: 'Al Cinema',
+    CASA_TOP: 'TOP',
     CASA_MINUTES: 'min',
     CASA_WATCHED: 'VISTO',
     CASA_IN_PROGRESS: 'IN CORSO',
