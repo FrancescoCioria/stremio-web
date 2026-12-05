@@ -13,6 +13,7 @@ const useCasaPrefetch = require('./useCasaPrefetch');
 const useCasaWatchlist = require('./useCasaWatchlist');
 const ContinueWatchingRowItem = require('./ContinueWatchingRowItem');
 const { mergeWatchlist } = require('stremio/common/casaWatchlist');
+const { readLocalPlays } = require('stremio/common/casaLocalPlays');
 const { isFinishedMovie } = require('stremio/common/casaCreditsSkip');
 const { casaBeacon } = require('stremio/common/casaBackend');
 const { isCasaHomeCatalog } = require('stremio/common/casaAddon');
@@ -61,7 +62,7 @@ const Board = () => {
         if (hiddenFinished) casaBeacon('/debug/player-event', { ev: 'casa-cw-hide-finished', ids: hiddenFinished.split(',') });
     }, [hiddenFinished]);
     const continueWatchingItems = React.useMemo(() => {
-        return mergeWatchlist(coreItems, casaWatchlist.items, casaWatchlist.activity, casaWatchlist.awaiting);
+        return mergeWatchlist(coreItems, casaWatchlist.items, casaWatchlist.activity, casaWatchlist.awaiting, readLocalPlays());
     }, [coreItems, casaWatchlist]);
     const continueWatchingCatalog = React.useMemo(() => {
         return { ...continueWatchingPreview, items: continueWatchingItems };

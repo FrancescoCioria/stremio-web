@@ -15,6 +15,7 @@
 // l'unico modo era far partire il video e fermarlo subito.
 
 const { casaBackendUrl } = require('./casaBackend');
+const { withLocalPlays } = require('./casaLocalPlays');
 
 // Gli item di "Watchlist" vivono nella riga Continue Watching insieme a
 // quelli del core: questo flag e' l'unico modo di distinguerli a valle (il
@@ -115,7 +116,13 @@ const toAwaitingRowItem = (entry) => ({
 // core lo mette in Continue Watching da solo, mentre il backend se ne accorge
 // solo alla riconciliazione successiva (library in cache 1h). In quella
 // finestra sta in ENTRAMBE le liste. Vince la copia del core: ha il progresso vero.
-const mergeWatchlist = (continueWatchingItems, watchlistEntries, activity, awaitingEntries) => {
+//
+// `localPlays` = ultime visioni registrate dal player di questa tile
+// (casaLocalPlays.js): correggono l'`activity` vecchia del backend, ma NON
+// decidono il ripiego "in cima": quello guarda solo il backend (library non
+// letta), se no un solo timestamp locale accoderebbe le card dietro tutti gli
+// item senza data, fuori dalla vista.
+const mergeWatchlist = (continueWatchingItems, watchlistEntries, backendActivity, awaitingEntries, localPlays) => {
     const cw = Array.isArray(continueWatchingItems) ? continueWatchingItems : [];
     const wl = Array.isArray(watchlistEntries) ? watchlistEntries : [];
     const aw = Array.isArray(awaitingEntries) ? awaitingEntries : [];
@@ -130,13 +137,14 @@ const mergeWatchlist = (continueWatchingItems, watchlistEntries, activity, await
         .sort((a, b) => b.casaAddedAt - a.casaAddedAt);
     if (ours.length === 0) return cw;
 
-    const ts = (item) => {
+    const tsIn = (activity) => (item) => {
         const v = activity && activity[item && (item._id || item.id)];
-        return typeof v === 'number' && isFinite(v) ? v : null;
+        return Number.isFinite(v) ? v : null;
     };
     // Nessun timestamp usabile (backend vecchio, fetch fallita, library non
     // pronta) -> in cima, che e' l'unica posizione sicuramente visibile.
-    if (!cw.some((i) => ts(i) !== null)) return [...ours, ...cw];
+    if (!cw.some((i) => tsIn(backendActivity)(i) !== null)) return [...ours, ...cw];
+    const ts = tsIn(withLocalPlays(backendActivity, localPlays));
 
     const merged = [];
     let next = 0;

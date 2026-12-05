@@ -40,6 +40,7 @@ const { nextSeek, initialSeekChain } = require('stremio/common/casaSeekAccel');
 const { nextVideoNavigation } = require('stremio/common/casaNextVideoHistory');
 const { findTrackByLang } = require('stremio/common/casaAudioTrack');
 const { resolveNextDeepLinks } = require('stremio/common/casaNextStream');
+const { recordLocalPlay } = require('stremio/common/casaLocalPlays');
 const useVideo = require('./useVideo');
 const { default: useSubtitles } = require('./useSubtitles');
 const styles = require('./styles');
@@ -677,6 +678,9 @@ const Player = () => {
                 seriesInfo: player.seriesInfo ?? null,
             });
 
+            // Casa: ultima visione in locale, per l'ordine di Continue
+            // Watching al ritorno in home (casaLocalPlays.js).
+            recordLocalPlay(urlParams.id);
             loadedVideoIdRef.current = urlParams.videoId ?? null;
             video.load(loadArgs, loadOptions);
         }
