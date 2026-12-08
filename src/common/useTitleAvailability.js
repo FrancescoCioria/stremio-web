@@ -49,6 +49,16 @@ const parseAvailability = (j) => {
     };
 };
 
+// Uscito in digitale = non piu' "Al Cinema", deciso ADESSO e non quando il
+// dato e' stato scaricato: la cache qui (24h) e quella del backend (24h)
+// tenevano la pill accanto a "Disponibile dal <oggi>" (tt2056785, 08/12/2026).
+// Stessa regola del backend (`digitalReleasedBy` in availability.ts).
+const digitalGuard = (av, now = Date.now()) => {
+    if (!av.inCinema || !av.digitalRelease) return av;
+    const t = Date.parse(av.digitalRelease);
+    return Number.isFinite(t) && t <= now ? { ...av, inCinema: false } : av;
+};
+
 const fetchAvailability = async (kind, imdbId) => {
     const r = await fetch(`${BACKEND_URL}/availability/${kind}/${encodeURIComponent(imdbId)}`);
     if (!r.ok) return null;
@@ -85,13 +95,13 @@ const useTitleAvailability = (type, id) => {
 
         const cached = cache.get(imdbId);
         if (cached) {
-            setState({ ...cached, loaded: true });
+            setState(digitalGuard({ ...cached, loaded: true }));
             return;
         }
 
         let cancelled = false;
         warmAvailability(kind, imdbId).then((res) => {
-            if (!cancelled && res) setState(res);
+            if (!cancelled && res) setState(digitalGuard(res));
         });
         return () => { cancelled = true; };
     }, [type, id]);
