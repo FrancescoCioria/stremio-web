@@ -71,13 +71,100 @@ function fixMojibake(text) {
     });
 }
 
+// FLAG: tag per sordi (SDH, 10/12/2026, richiesta di Francesco: "guardiamo tutto in OV, non
+// siamo sordi"). Tre forme viste: "[gasps]" "[Prue]" (Wildwood, OpenSubtitles: 1.356 righe su
+// ~2.700 battute), "(SIGHS)" "(speaking French)" e "JESSE: Oui." (copie Casa degli embedded).
+// Si toglie il tag, non la battuta: "[gasps] No." -> "No.". Battuta di soli tag = scartata dal
+// parser (testo vuoto). Le canzoni (fra le note) restano. false = come prima.
+var STRIP_SDH = true;
+
+// Quadre: sempre SDH nel campione (78 file, anche "[ Panting ]", "[man 2]", "[Dr. James]",
+// "[PSYCHIC WOUND</i>\nBY KING WOMAN PLAYING]" su due righe), tetto 160 caratteri.
+// Tonde: usate anche per il dialogo. Si tolgono su UNA riga, con iniziale MINUSCOLA, senza
+// cifre ne' . ? ! ("(a bassa voce)", "(speaking French)"), o se tutte MAIUSCOLE anche su due
+// righe ("(MALE VOICE SPEAKING\nIN AKKADIAN)"). Restano (A/B sulla cache del server,
+// 10/12/2026): battute intere fra parentesi = pensieri/voce interiore nei sottotitoli italiani,
+// con la maiuscola ("(Ce la farai.)", "(Andiamo, presto)", "(So che e' difficile,\nma...)"),
+// didascalie dei cartelli ("(NEL 2029)"), "(2)", "file(s)".
+// Con gli spazi dopo il tag: "-[chuckles] Yeah" -> "-Yeah", non "- Yeah".
+var SDH_BRACKETS = /\[\s*[A-Za-z\u00C0-\u024F\u266A\u266B"<][^[\]]{0,160}\][ \t]*/g;
+var SDH_PARENS = /\(\s*(?:[a-z\u00DF-\u00FF\u266A\u266B][^()\n0-9.?!\u2026]{1,80}|[A-Z\u00C0-\u00DE][^()a-z\u00DF-\u00FF0-9.?!\u2026]{0,160})\)[ \t]*/g;
+// "JESSE: ", "- DRIVER: ", "<i>MAN: ": nome in MAIUSCOLO (almeno 2 caratteri) a inizio riga,
+// solo se dopo c'e' una parola in minuscolo ("Oui", "hello"; "ii" dei numeri romani no), sulla
+// riga o nel resto della battuta se il nome e' da solo: i cartelli sono tutti maiuscoli ("EPISODIO 04: ROBOT RONDO", "AREA: 377 KM2").
+// Le etichette in minuscolo ("Jesse: ") restano: troppo simili a una battuta vera.
+// Limite noto: cartello maiuscolo con titolo in minuscolo ("CAPITOLO 3: La fuga") perde il prefisso.
+var SPEAKER_LABEL = /^(\s*(?:<[ibu]>)*\s*)([-\u2013\u2014]\s*)?((?:<[ibu]>)*)[A-Z\u00C0-\u00DE][A-Z\u00C0-\u00DE0-9 .'\u2019&-]{0,24}[A-Z\u00C0-\u00DE0-9]:(?=\s|<|$)\s*/;
+var LOWERCASE_WORD = /[A-Z\u00C0-\u00DE][a-z\u00DF-\u00FF]|[a-z\u00DF-\u00FF]{3,}/;
+var STYLE_TAG = /<\/?[ibu]>/g;
+var EMPTY_STYLE_PAIR = /<([ibu])>\s*<\/\1>/g;
+var DASH = /^[-\u2013\u2014]$/;
+var LEADING_DASH = /^((?:<[ibu]>)*)[-\u2013\u2014]\s*/;
+
+function visibleText(text) {
+    return text.replace(STYLE_TAG, '').trim();
+}
+
+function stripSdh(text) {
+    if (!STRIP_SDH) {
+        return text;
+    }
+
+    var lines = text.replace(SDH_BRACKETS, '').replace(SDH_PARENS, '').split('\n');
+    lines = lines.map(function(line, index) {
+        var label = SPEAKER_LABEL.exec(line);
+        if (label === null) {
+            return line;
+        }
+
+        var rest = line.slice(label[0].length);
+        if (visibleText(rest).length === 0) {
+            rest = lines.slice(index + 1).join('\n');
+        }
+
+        return LOWERCASE_WORD.test(rest) ? line.replace(SPEAKER_LABEL, '$1$2$3') : line;
+    });
+    if (lines.join('\n') === text) {
+        return text;
+    }
+
+    var kept = [];
+    var pendingTags = '';
+    lines.forEach(function(line) {
+        line = (pendingTags + line).replace(EMPTY_STYLE_PAIR, '').replace(/[ \t]{2,}/g, ' ').trim();
+        pendingTags = '';
+        var visible = visibleText(line);
+        if (visible.length === 0 || DASH.test(visible)) {
+            // Riga rimasta senza testo: i suoi tag di stile (es. un "<i>" aperto) passano alla
+            // riga dopo, altrimenti la battuta perde il corsivo.
+            pendingTags = (line.match(STYLE_TAG) || []).join('');
+            return;
+        }
+
+        // "Hey [laughs], you" -> "Hey, you". Solo la virgola: "nice... [coughs] ...dogs" resta
+        // staccato e lo spazio del francese prima di "? ! :" pure.
+        kept.push(line.replace(/\s+,/g, ','));
+    });
+    if (pendingTags.length > 0 && kept.length > 0) {
+        kept[kept.length - 1] += pendingTags;
+    }
+
+    // Dialogo "-[gasps]\n-What?": tolta una voce, il trattino dell'altra non serve piu'.
+    if (kept.length === 1 && text.indexOf('\n') !== -1) {
+        kept[0] = kept[0].replace(LEADING_DASH, '$1');
+    }
+
+    return kept.join('\n');
+}
+
 function cleanCueText(text) {
-    return typeof text === 'string' ? fixMojibake(stripAssOverrides(text)) : text;
+    return typeof text === 'string' ? stripSdh(fixMojibake(stripAssOverrides(text))) : text;
 }
 
 module.exports = {
     KEEP_STYLE_TAGS: KEEP_STYLE_TAGS,
     cleanCueText: cleanCueText,
     stripAssOverrides: stripAssOverrides,
-    fixMojibake: fixMojibake
+    fixMojibake: fixMojibake,
+    stripSdh: stripSdh
 };
