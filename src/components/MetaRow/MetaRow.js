@@ -22,8 +22,11 @@ const TV_PREVIEW_SIZE = 100;
 
 // `freshnessQuery` (solo la Ricerca): riordino "piu' recente fra titoli con
 // voti IMDb simili" sopra l'ordine di Cinemeta, vedi casaSearchOrder.js.
-const MetaRow = ({ className, title, catalog, message, itemComponent, notifications, freshnessQuery, rowId }) => {
+const MetaRow = ({ className, title, catalog, message, itemComponent, notifications, freshnessQuery, rowId, onExtraItems }) => {
     const t = useTranslate();
+    // Ref: chi ascolta non deve far ripartire la fetch degli extra.
+    const onExtraItemsRef = React.useRef(onExtraItems);
+    onExtraItemsRef.current = onExtraItems;
 
     const catalogTitle = React.useMemo(() => {
         return title ?? t.catalogTitle(catalog);
@@ -77,6 +80,9 @@ const MetaRow = ({ className, title, catalog, message, itemComponent, notificati
                         },
                     }));
                 setExtraItems(extra);
+                // Home: le card oltre le ~10 del core le conosce solo questa
+                // riga; il Board le manda al prefetch dell'hero.
+                if (typeof onExtraItemsRef.current === 'function') onExtraItemsRef.current(extra);
             })
             .catch(() => {});
         return () => { cancelled = true; };
@@ -281,6 +287,7 @@ MetaRow.propTypes = {
     freshnessQuery: PropTypes.string,
     // Casa: id della riga per il log delle aperture (solo la home).
     rowId: PropTypes.string,
+    onExtraItems: PropTypes.func,
 };
 
 module.exports = MetaRow;

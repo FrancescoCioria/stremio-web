@@ -10,6 +10,7 @@ const { EventModal, MainNavBars, MetaItem, MetaRow } = require('stremio/componen
 const useBoard = require('./useBoard');
 const useContinueWatchingPreview = require('./useContinueWatchingPreview');
 const useCasaPrefetch = require('./useCasaPrefetch');
+const { loadHeroes } = require('stremio/common/casaHero');
 const useCasaWatchlist = require('./useCasaWatchlist');
 const ContinueWatchingRowItem = require('./ContinueWatchingRowItem');
 const { mergeWatchlist } = require('stremio/common/casaWatchlist');
@@ -87,6 +88,13 @@ const Board = () => {
     // stessa spesa (meta + voto + disponibilita' per card) senza il beneficio.
     const renderedCatalogs = React.useMemo(() => visibleCatalogs.map(({ catalog }) => catalog), [visibleCatalogs]);
     useCasaPrefetch(renderedCatalogs, continueWatchingItems);
+    // ⚠️ Anche le card che MetaRow aggiunge oltre le ~10 del core (fino a 100):
+    // senza, dall'11a card in poi l'hero si riempiva al focus (77% delle card
+    // misurate l'11/12/2026, `casa-hero-timing`). Doppioni e titoli freschi li
+    // scarta casaHero.
+    const onRowExtraItems = React.useCallback((items) => {
+        loadHeroes(items).catch(() => null);
+    }, []);
 
     const showStreamingServerWarning = React.useMemo(() => {
         return streamingServer.settings !== null && streamingServer.settings.type === 'Err' && (
@@ -413,6 +421,7 @@ const Board = () => {
                                             catalog={catalog}
                                             itemComponent={MetaItem}
                                             rowId={catalog.id}
+                                            onExtraItems={onRowExtraItems}
                                         />
                                     );
                                 }
