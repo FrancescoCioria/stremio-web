@@ -15,6 +15,7 @@ const { NONE: NO_RATINGS } = require('stremio/common/useLetterboxdRating');
 const { NONE: NO_AVAILABILITY } = require('stremio/common/useTitleAvailability');
 const { getHero, fetchHero, subscribe, keyOf } = require('stremio/common/casaHero');
 const { useDarkLogo } = require('stremio/common/casaLogoTone');
+const useHeroTiming = require('./useHeroTiming');
 const styles = require('./styles');
 
 // Tutto cio' che l'hero mostra di un titolo, dal backend (`common/casaHero.js`):
@@ -57,6 +58,8 @@ const useCasaHero = (rawMeta) => {
         // stremio_suggestions.ts), solo se il titolo sta in quella riga.
         suggestion: hero ? hero.suggestion : null,
         done: !key || !!hero || settledKey === key,
+        key,
+        hasData: !!hero,
     };
 };
 
@@ -100,7 +103,9 @@ const HERO_TITLE_LONG_CHARS = 20;
 const BoardHero = ({ meta: rawMeta }) => {
     // ⚠️ Prima delle uscite anticipate: gli hook non possono stare sotto un
     // `return`. Con `meta` nullo non chiede niente.
-    const { meta, ratings, availability, suggestion, done: enrichmentDone } = useCasaHero(rawMeta);
+    const { meta, ratings, availability, suggestion, done: enrichmentDone, key: heroKey, hasData } = useCasaHero(rawMeta);
+    // Solo misura (beacon `casa-hero-timing`): useHeroTiming.js.
+    const { onBgLoad, onPosterLoad, onLogoLoad } = useHeroTiming(heroKey, hasData);
     // Logo nero su fondo scuro (NOCTURNE) -> disegnato bianco: casaLogoTone.js.
     const darkLogo = useDarkLogo(meta ? meta.logo : null);
     if (!meta) {
@@ -175,6 +180,7 @@ const BoardHero = ({ meta: rawMeta }) => {
                             src={bgSrc}
                             alt={' '}
                             renderFallback={() => null}
+                            onLoad={bgIsPoster ? onPosterLoad : onBgLoad}
                         />
                         <div className={styles['hero-bg-gradient']} />
                     </div>
@@ -191,6 +197,7 @@ const BoardHero = ({ meta: rawMeta }) => {
                                 src={meta.logo}
                                 alt={meta.name}
                                 renderFallback={() => title}
+                                onLoad={onLogoLoad}
                             />
                             : enrichmentDone ? title : null
                     }
