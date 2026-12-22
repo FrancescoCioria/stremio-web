@@ -100,6 +100,20 @@ function HTMLVideo(options) {
             track.oncuechange = onCueChange;
         });
     };
+    // Casa (v4.210): le tracce del file nascono con `addtrack`, NON con `change` (che
+    // scatta solo quando cambia un `mode`). hls.js le crea al manifest, ma senza questo
+    // ascolto il menu le vedeva al primo `change` di passaggio: spesso 30-65 s dopo
+    // l'avvio (131 riproduzioni su 172 partite col menu vuoto, set-dic 2026), a volte mai.
+    // Un evento per traccia (anche 45): un avviso solo per giro.
+    var tracksListTimer = null;
+    videoElement.textTracks.onaddtrack = videoElement.textTracks.onremovetrack = function() {
+        if (tracksListTimer !== null) return;
+        tracksListTimer = setTimeout(function() {
+            tracksListTimer = null;
+            onPropChanged('subtitlesTracks');
+            onPropChanged('selectedSubtitlesTrackId');
+        }, 0);
+    };
     containerElement.appendChild(videoElement);
 
     function onFullscreenChanged() {
@@ -800,6 +814,9 @@ function HTMLVideo(options) {
                 videoElement.onvolumechange = null;
                 videoElement.onratechange = null;
                 videoElement.textTracks.onchange = null;
+                videoElement.textTracks.onaddtrack = null;
+                videoElement.textTracks.onremovetrack = null;
+                clearTimeout(tracksListTimer);
                 videoElement.removeEventListener('webkitbeginfullscreen', onFullscreenChanged);
                 videoElement.removeEventListener('webkitendfullscreen', onFullscreenChanged);
                 videoElement.removeEventListener('fullscreenchange', onFullscreenChanged);
