@@ -282,3 +282,50 @@ describe('sottotitoli a immagini (PGS/VobSub/DVB)', () => {
         expect(unplayableEmbeddedIds(null, 0).size).toBe(0);
     });
 });
+
+const { pickEmbeddedTrack, embeddedIdForCasa } = require('../src/common/casaEmbeddedSubs');
+
+describe('pickEmbeddedTrack (quale traccia del file parte da sola)', () => {
+    const toCode = (l) => ({ en: 'eng', it: 'ita', 'en-US': 'eng' }[l] || l);
+    const mk = (...rows) => rows.map(([lang, label], i) => ({ id: `EMBEDDED_${i}`, lang, label }));
+    const pick = (tracks, lang, probe) => pickEmbeddedTrack(tracks, lang, toCode, probe, tracks.length)?.id;
+
+    // Etichette vere, viste sulla TV set-dic 2026.
+    it('mai la Forced, anche se e\' la prima', () => {
+        expect(pick(mk(['eng', 'Forced'], ['eng', 'eng'], ['ita', 'ita']), 'en')).toBe('EMBEDDED_1');
+        expect(pick(mk(['eng', 'American English Forced'], ['eng', 'American English'], ['eng', 'American English SDH']), 'en')).toBe('EMBEDDED_1');
+        expect(pick(mk(['ita', 'Sub Ita Forced'], ['ita', 'Sub Ita Full']), 'it')).toBe('EMBEDDED_1');
+    });
+
+    it('normale prima di SDH e dubtitle; SDH se c\'e\' solo quella', () => {
+        expect(pick(mk(['eng', 'English [SDH]'], ['eng', 'Dubtitle'], ['eng', 'English']), 'en')).toBe('EMBEDDED_2');
+        expect(pick(mk(['eng', 'English (forced)'], ['eng', 'English (SDH)']), 'en')).toBe('EMBEDDED_1');
+        expect(pick(mk(['eng', 'English [CC]']), 'en')).toBe('EMBEDDED_0');
+    });
+
+    it('Forced senza nome: dal flag o dalle poche battute', () => {
+        const t = mk(['eng', 'eng'], ['eng', 'eng']);
+        expect(pick(t, 'en', [{ id: 0, forced: true }, { id: 1, forced: false }])).toBe('EMBEDDED_1');
+        expect(pick(t, 'en', [{ id: 0, cues: 30 }, { id: 1, cues: 1400 }])).toBe('EMBEDDED_1');
+        expect(pick(t, 'en', [{ id: 0, cues: 1300 }, { id: 1, cues: 1400 }])).toBe('EMBEDDED_0');
+    });
+
+    it('solo Forced o lingua assente -> niente (resta OpenSubtitles)', () => {
+        expect(pick(mk(['eng', 'English (Forced)']), 'en')).toBeUndefined();
+        expect(pick(mk(['fre', 'French']), 'it')).toBeUndefined();
+        expect(pick(mk(['eng', 'English']), null)).toBeUndefined();
+        expect(pickEmbeddedTrack(null, 'en', toCode, null, 0)).toBeUndefined();
+    });
+
+    it('probe con un numero diverso di tracce -> ignorato (gli indici scalano)', () => {
+        expect(pick(mk(['eng', 'English']), 'en', [{ id: 0, forced: true }, { id: 1 }])).toBe('EMBEDDED_0');
+    });
+});
+
+describe('embeddedIdForCasa', () => {
+    it('inverso di casaIdForEmbedded', () => {
+        expect(embeddedIdForCasa('CASA_EMB_3')).toBe('EMBEDDED_3');
+        expect(embeddedIdForCasa('EMBEDDED_3')).toBeNull();
+        expect(embeddedIdForCasa(null)).toBeNull();
+    });
+});

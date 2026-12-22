@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { casaBeacon } from 'stremio/common/casaBackend';
 import {
     casaIdForEmbedded,
+    embeddedIdForCasa,
+    pickEmbeddedTrack,
     displayedEmbeddedSelection,
     displayedExtraSelection,
     hideCasaTracks,
@@ -57,11 +59,20 @@ const useSubtitles = ({
     toggleSubtitlesMenu,
     onUserSubtitlesLanguage,
     unplayableEmbeddedIds,
+    probeSubs,
 }: UseSubtitlesArgs): UseSubtitlesResult => {
     const videoRef = useRef(video);
     const settingsRef = useRef(settings);
     const defaultTrackSelected = useRef(false);
     const lastSelectedTrack = useRef<SelectedSubtitleTrack | null>(null);
+    // Casa: la traccia messa da NOI (nessuna scelta salvata). `null` appena l'utente
+    // tocca qualcosa: da li' in poi non si cambia piu' niente da soli.
+    const autoTrackId = useRef<string | null>(null);
+    // Casa: video di cui l'utente ha SPENTO i sottotitoli. Per video e non per stream:
+    // il watchdog ricarica lo stesso film e senza questo la scelta automatica li
+    // riaccendeva.
+    const offForVideo = useRef<string | null>(null);
+    const currentVideoId = player.selected?.streamRequest?.path?.id ?? null;
 
     videoRef.current = video;
     settingsRef.current = settings;
@@ -121,10 +132,12 @@ const useSubtitles = ({
 
     const disableSubtitles = useCallback(() => {
         defaultTrackSelected.current = true;
+        autoTrackId.current = null;
+        offForVideo.current = currentVideoId;
         video.setSubtitlesTrack(null);
         video.setExtraSubtitlesTrack(null);
         streamStateChanged({ subtitleTrack: null });
-    }, [streamStateChanged, video]);
+    }, [currentVideoId, streamStateChanged, video]);
 
     // Casa: la voce "Italiano" del menu e' UNA. Se il suo backing robusto
     // (`CASA_EMB_<n>`, il VTT completo) e' gia' pronto, si va li' invece che
@@ -138,6 +151,8 @@ const useSubtitles = ({
         }
 
         defaultTrackSelected.current = true;
+        autoTrackId.current = null;
+        offForVideo.current = null;
 
         const casaId = casaIdForEmbedded(track.id);
         const casaTrack = casaId
@@ -160,6 +175,8 @@ const useSubtitles = ({
         }
 
         defaultTrackSelected.current = true;
+        autoTrackId.current = null;
+        offForVideo.current = null;
         video.setExtraSubtitlesTrack(track.id);
         rememberTrack(track, false, true);
     }, [disableSubtitles, rememberTrack, video]);
@@ -271,6 +288,11 @@ const useSubtitles = ({
             return;
         }
 
+        if (offForVideo.current !== null && offForVideo.current === currentVideoId) {
+            defaultTrackSelected.current = true;
+            return;
+        }
+
         if (settings.subtitlesLanguage === null) {
             video.setSubtitlesTrack(null);
             video.setExtraSubtitlesTrack(null);
@@ -287,10 +309,17 @@ const useSubtitles = ({
             :
             undefined;
         const savedLanguage = savedTrack?.lang;
+        // Casa: scelta salvata su CASA_EMB_<n> -> si riparte da EMBEDDED_<n>, che la fa
+        // ricreare (vedi embeddedIdForCasa). Stessa lingua, o e' un altro file.
+        const savedCasaTwin = findTrackById(subtitlesTracks, embeddedIdForCasa(savedTrackId));
+        const savedTwinOk = !!savedCasaTwin &&
+            (!savedLanguage || languages.toCode(savedCasaTwin.lang) === languages.toCode(savedLanguage));
         const embeddedTrack = savedTrackId ?
-            findTrackById(subtitlesTracks, savedTrackId)
+            findTrackById(subtitlesTracks, savedTrackId) ?? (savedTwinOk ? savedCasaTwin : undefined)
             :
-            findTrackByLanguage(subtitlesTracks, savedLanguage ?? settings.subtitlesLanguage);
+            // Sui nostri stream decide `preferred` qui sotto: per lingua e basta
+            // prenderebbe anche una Forced.
+            (probeSubs ? undefined : findTrackByLanguage(subtitlesTracks, savedLanguage ?? settings.subtitlesLanguage));
         // Casa: un id EMBEDDED_<n> salvato risolve anche alla controparte
         // CASA_EMB_<n> (stesso sub del file, estratto intero). Senza questo
         // alias il match-per-id-esatto non trova mai le nostre tracce, ricade
@@ -300,6 +329,24 @@ const useSubtitles = ({
             resolveSavedExtraTrack(savedTrackId, video.state.extraSubtitlesTracks, savedLanguage, languages.toCode)
             :
             findTrackByLanguage(video.state.extraSubtitlesTracks, savedLanguage ?? settings.subtitlesLanguage);
+
+        // Casa (v4.211): senza una scelta dell'utente parte la traccia del FILE. Solo
+        // sui nostri stream (`probeSubs`): li' la copia completa subentra da sola e i
+        // sottotitoli non si fermano a meta' film.
+        const preferred = !savedTrackId && probeSubs ?
+            pickEmbeddedTrack(subtitlesTracks, savedLanguage ?? settings.subtitlesLanguage,
+                languages.toCode, probeSubs, video.state.subtitlesTracks.length)
+            :
+            undefined;
+        if (preferred) {
+            autoTrackId.current = preferred.id;
+            defaultTrackSelected.current = true;
+            video.setSubtitlesTrack(preferred.id);
+            casaBeacon('/debug/player-event', {
+                ev: 'casa-subs', reason: 'auto-embedded', id: preferred.id, label: preferred.label, late: false,
+            });
+            return;
+        }
 
         // Casa: preferiamo gli EXTRA (OpenSubtitles = file SRT separato) agli
         // EMBEDDED (cue in-band muxate nel transcode HLS). Motivo: gli embedded
@@ -317,6 +364,7 @@ const useSubtitles = ({
                 video.setExtraSubtitlesTrack(extraTrack.id);
             }
 
+            autoTrackId.current = savedTrackId ? null : extraTrack.id;
             defaultTrackSelected.current = true;
             return;
         }
@@ -327,7 +375,7 @@ const useSubtitles = ({
                 video.setSubtitlesTrack(embeddedTrack.id);
             }
 
-            if (savedTrack?.embedded === true) {
+            if (savedTrack?.embedded === true || embeddedTrack === savedCasaTwin) {
                 defaultTrackSelected.current = true;
             }
             return;
@@ -340,6 +388,36 @@ const useSubtitles = ({
         video.state.selectedSubtitlesTrackId,
         subtitlesTracks,
         unplayableEmbeddedIds,
+        probeSubs,
+    ]);
+
+    // Casa: OpenSubtitles a volte arriva PRIMA delle tracce del file (riaperture: elenco
+    // gia' in memoria) e chiude la scelta. Quando le tracce compaiono si passa a quella
+    // del file, SOLO se a schermo c'e' ancora la traccia messa da noi: spenti o scelti a
+    // mano non si toccano.
+    useEffect(() => {
+        const current = video.state.selectedExtraSubtitlesTrackId;
+        if (!probeSubs || current === null || current !== autoTrackId.current) {
+            return;
+        }
+        const track = pickEmbeddedTrack(subtitlesTracks, player.streamState?.subtitleTrack?.lang ?? settings.subtitlesLanguage,
+            languages.toCode, probeSubs, video.state.subtitlesTracks.length);
+        if (!track) {
+            return;
+        }
+        autoTrackId.current = track.id;
+        video.setSubtitlesTrack(track.id);
+        casaBeacon('/debug/player-event', {
+            ev: 'casa-subs', reason: 'auto-embedded', id: track.id, label: track.label, late: true,
+        });
+    }, [
+        player.streamState,
+        probeSubs,
+        settings.subtitlesLanguage,
+        subtitlesTracks,
+        video,
+        video.state.selectedExtraSubtitlesTrackId,
+        video.state.subtitlesTracks,
     ]);
 
     // Casa: una embedded che non sappiamo mostrare GIA' selezionata (preferenza
@@ -375,18 +453,20 @@ const useSubtitles = ({
     //
     // Una volta per stream: dopo l'upgrade il ref e' speso, quindi una scelta
     // manuale successiva dell'utente non viene piu' scavalcata.
-    const upgradedForRef = useRef<unknown>(null);
+    // Per stream E traccia: l'upgrade della traccia partita da sola non deve consumare
+    // quello di un'altra scelta dopo a mano.
+    const upgradedForRef = useRef<{ stream: unknown, id: string } | null>(null);
 
     useEffect(() => {
         if (video.state.stream === null) {
             return;
         }
 
-        if (upgradedForRef.current === video.state.stream) {
+        const selectedEmbeddedId = video.state.selectedSubtitlesTrackId;
+        if (upgradedForRef.current?.stream === video.state.stream && upgradedForRef.current?.id === selectedEmbeddedId) {
             return;
         }
 
-        const selectedEmbeddedId = video.state.selectedSubtitlesTrackId;
         if (!selectedEmbeddedId || video.state.selectedExtraSubtitlesTrackId !== null) {
             return;
         }
@@ -402,7 +482,7 @@ const useSubtitles = ({
             return;
         }
 
-        upgradedForRef.current = video.state.stream;
+        upgradedForRef.current = { stream: video.state.stream, id: selectedEmbeddedId };
         // ⚠️ NON `selectExtraTrack`: quello e' il path delle scelte UTENTE e
         // scriverebbe la preferenza di lingua del titolo (valida anche per le
         // stagioni future). Questo e' un upgrade INTERNO — stesso identico
@@ -424,7 +504,11 @@ const useSubtitles = ({
         if (video.state.subtitlesDelay) {
             video.setSubtitlesDelay(video.state.subtitlesDelay);
         }
-        rememberTrack(casaTrack, false);
+        // Messa da noi e mai toccata: non si salva come scelta, alla riapertura si
+        // risceglie (il file puo' essere un altro, con le tracce in altro ordine).
+        if (autoTrackId.current !== selectedEmbeddedId) {
+            rememberTrack(casaTrack, false);
+        }
     }, [
         rememberTrack,
         video,
@@ -459,7 +543,10 @@ const useSubtitles = ({
 
     useEffect(() => {
         defaultTrackSelected.current = false;
-        lastSelectedTrack.current = null;
+        if (offForVideo.current === null || offForVideo.current !== currentVideoId) {
+            lastSelectedTrack.current = null; // spenti e ricaricati: il tasto deve ancora sapere cosa riaccendere
+        }
+        autoTrackId.current = null;
     }, [video.state.stream]);
 
     useEffect(() => {
@@ -525,20 +612,27 @@ const useSubtitles = ({
                 };
             }
 
+            offForVideo.current = currentVideoId;
             video.setSubtitlesTrack(null);
             video.setExtraSubtitlesTrack(null);
             return;
         }
 
+        offForVideo.current = null;
         const savedTrack = player.streamState?.subtitleTrack ?? lastSelectedTrack.current;
         if (savedTrack?.id) {
-            savedTrack.embedded ?
-                video.setSubtitlesTrack(savedTrack.id)
+            // CASA_EMB_<n> non ancora ricreata: la sua EMBEDDED_<n>, che la fa ricreare.
+            const twin = findTrackById(video.state.extraSubtitlesTracks, savedTrack.id) ? null : embeddedIdForCasa(savedTrack.id);
+            const embeddedId = savedTrack.embedded ? savedTrack.id : twin;
+            embeddedId ?
+                video.setSubtitlesTrack(embeddedId)
                 :
                 video.setExtraSubtitlesTrack(savedTrack.id);
         }
     }, [
+        currentVideoId,
         player.streamState,
+        video.state.extraSubtitlesTracks,
         video.state.selectedExtraSubtitlesTrackId,
         video.state.selectedSubtitlesTrackId,
     ], !menusOpen);

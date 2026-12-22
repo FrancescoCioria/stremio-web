@@ -91,7 +91,7 @@ const Player = () => {
     // Casa: sottotitoli embedded estratti in VTT completo (fix "si spengono a
     // meta' film"), aggiunti come esterni -> overlay robusto invece del path
     // in-band di stremio-server che smette di produrre cue. Vedi useCasaEmbeddedSubs.
-    const unplayableEmbeddedIds = useCasaEmbeddedSubs(
+    const { unplayableEmbeddedIds, probeSubs } = useCasaEmbeddedSubs(
         video,
         player.selected?.stream?.url ?? null,
         streamingServer.selected?.transportUrl ?? null,
@@ -194,6 +194,7 @@ const Player = () => {
         closeSubtitlesMenu,
         toggleSubtitlesMenu,
         unplayableEmbeddedIds,
+        probeSubs,
     });
 
     const overlayHidden = React.useMemo(() => {

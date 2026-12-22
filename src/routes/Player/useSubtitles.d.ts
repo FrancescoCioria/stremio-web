@@ -61,6 +61,8 @@ type UseSubtitlesArgs = {
     closeMenus: () => void,
     // Casa: `EMBEDDED_<n>` a immagini (PGS/VobSub/DVB), da useCasaEmbeddedSubs.
     unplayableEmbeddedIds?: Set<string>,
+    // Casa: sottotitoli del file secondo l'analisi (null = non un nostro stream).
+    probeSubs?: { id: number | string, forced?: boolean, cues?: number | null }[] | null,
     closeSubtitlesMenu: () => void,
     toggleSubtitlesMenu: () => void,
     // Casa: chiamata SOLO quando e' l'utente a scegliere un sottotitolo dal

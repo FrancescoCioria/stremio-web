@@ -88,6 +88,9 @@ const EMBEDDED_RE = /^EMBEDDED_(\d+)$/;
 // da solo e senza timer non ci sarebbe mai un secondo tentativo.
 const RECONCILE_MS = 2000;
 const MAX_ATTEMPTS = 10;
+// Scorta di film prima di estrarre. Bassa apposta: un 4K pesante si ferma a ~50 s
+// (maxBufferSize in hlsConfig.js) e una soglia piu' alta non scatterebbe mai.
+const MIN_AHEAD_MS = 30000;
 
 // Diagnostica: la catena ha piu' punti di uscita e prima erano TUTTI muti — per
 // questo il bug e' tornato tre volte e ogni indagine e' ripartita da zero. Ora
@@ -171,12 +174,35 @@ const useCasaEmbeddedSubs = (video, streamUrl, streamingServerUrl, selectedVideo
 
     const selectedEmbeddedId = video.state.selectedSubtitlesTrackId;
 
+    // L'estrazione completa fa ~2000 letture sparse sul torrent (1,8-100 s misurati).
+    // Da quando le tracce del file partono DA SOLE (v4.211) cadrebbe nei primi secondi,
+    // contro il buffer del film: si aspetta che il film abbia scorta. Intanto suona la
+    // traccia HLS a finestre di 10 s (hls_subtitles.ts), che non si congela.
+    const buffered = video.state.buffered;
+    const time = video.state.time;
+    const duration = video.state.duration;
+    const bufferedForRef = React.useRef(null);
+    // Al cambio episodio l'url e' gia' il nuovo ma tempo e buffer sono ancora del
+    // vecchio (a fine episodio = "tutto scaricato"): si conta solo dal caricamento dopo.
+    const loadedStream = video.state.stream;
+    const urlSinceRef = React.useRef({ url: null, previous: null });
+    if (urlSinceRef.current.url !== streamUrl) {
+        urlSinceRef.current = { url: streamUrl, previous: loadedStream };
+    }
+    if (loadedStream !== null && loadedStream !== urlSinceRef.current.previous &&
+        typeof buffered === 'number' && typeof time === 'number' &&
+        (buffered - time >= MIN_AHEAD_MS || (duration > 0 && buffered >= duration - 1000))) {
+        bufferedForRef.current = streamUrl;
+    }
+    const bufferReady = streamUrl !== null && bufferedForRef.current === streamUrl;
+
     // 2) PROCURA il VTT della sola traccia selezionata. Operazione costosa e
     // idempotente: una volta per (stream, traccia). Non registra niente — al
     // massimo dichiara "pronto" e sveglia l'effetto 3.
     React.useEffect(function() {
         if (!probed || probed.streamUrl !== streamUrl) return;
         if (!selectedEmbeddedId) return; // subs off: niente da preparare
+        if (!bufferReady) return; // prima il film
 
         const m = EMBEDDED_RE.exec(String(selectedEmbeddedId));
         if (!m) return;
@@ -263,7 +289,7 @@ const useCasaEmbeddedSubs = (video, streamUrl, streamingServerUrl, selectedVideo
             // suo fetch ormai abortito -> nessuno la riprova piu'.
             fetchingRef.current.delete(key);
         };
-    }, [probed, streamUrl, selectedEmbeddedId]);
+    }, [probed, streamUrl, selectedEmbeddedId, bufferReady]);
 
     // 3) REGISTRA la traccia e RESTA A GUARDIA che ci sia davvero.
     //
@@ -337,9 +363,11 @@ const useCasaEmbeddedSubs = (video, streamUrl, streamingServerUrl, selectedVideo
         return function() { clearTimeout(timer); };
     }, [video, probed, streamUrl, selectedEmbeddedId, extraTracks, tick]);
 
-    // Tracce embedded che non sappiamo mostrare: useSubtitles le toglie dal menu
-    // e dalla scelta automatica. Vuoto finche' il probe non c'e'.
-    return unplayable;
+    // `unplayable`: tracce che non sappiamo mostrare, useSubtitles le toglie dal menu
+    // e dalla scelta automatica. `probeSubs`: l'elenco del file per scegliere quale far
+    // partire (null = non e' un nostro stream o analisi non pronta).
+    const probeSubs = probed && probed.streamUrl === streamUrl ? probed.subs : null;
+    return { unplayableEmbeddedIds: unplayable, probeSubs: probeSubs };
 };
 
 module.exports = useCasaEmbeddedSubs;

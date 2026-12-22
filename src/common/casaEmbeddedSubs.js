@@ -231,7 +231,57 @@ const unplayableEmbeddedIds = (probeSubs, embeddedCount) => {
     );
 };
 
+// Quale traccia del FILE parte da sola (v4.211). In casa quelle del file sono quasi
+// sempre migliori di OpenSubtitles (stesso montaggio = a tempo): prima si partiva
+// sempre da OpenSubtitles e chi guardava cambiava a mano.
+//
+// ⚠️ MAI una "Forced" (solo cartelli e lingue straniere: a schermo sembra senza
+// sottotitoli), ed e' spesso la PRIMA della lingua. Tre segnali: il flag del file, il
+// nome, e il numero di battute (< 30% della piu' ricca della stessa lingua) per quelle
+// senza nome. Poi: normale, SDH, dubtitle/commento. `undefined` = si resta su
+// OpenSubtitles.
+// `probeSubs` vale solo se il player ha tutte le sue tracce (stesso motivo di
+// `unplayableEmbeddedIds`); altrimenti si decide dai soli nomi.
+const FORCED_RE = /\bforced\b|\bforzati\b|signs|songs|cartelli/i;
+const SDH_RE = /\bsdh\b|\bcc\b|hearing|non udenti/i;
+const LAST_RE = /dubtitle|comment/i;
+
+const pickEmbeddedTrack = (tracks, language, toCode, probeSubs, totalTracks) => {
+    if (!language) return undefined;
+    const norm = typeof toCode === 'function' ? toCode : (x) => x;
+    const subs = Array.isArray(probeSubs) && probeSubs.length === totalTracks ? probeSubs : [];
+    const candidates = (Array.isArray(tracks) ? tracks : [])
+        .filter((t) => t && EMBEDDED_RE.test(String(t.id)) && t.lang &&
+            (t.lang === language || norm(t.lang) === norm(language)))
+        .map((track) => {
+            const id = EMBEDDED_RE.exec(track.id)[1];
+            const probe = subs.find((s) => s && String(s.id) === id) || {};
+            const label = String(track.label || '');
+            return {
+                track,
+                forced: probe.forced === true || FORCED_RE.test(label),
+                cues: typeof probe.cues === 'number' && probe.cues > 0 ? probe.cues : null,
+                rank: LAST_RE.test(label) ? 2 : SDH_RE.test(label) ? 1 : 0,
+            };
+        });
+    const richest = Math.max(0, ...candidates.map((c) => c.cues || 0));
+    const full = candidates.filter((c) => !c.forced && !(c.cues !== null && c.cues < richest * 0.3));
+    // sort stabile: a parita' vince l'ordine del file.
+    return full.sort((a, b) => a.rank - b.rank)[0]?.track;
+};
+
+// Il contrario di `casaIdForEmbedded`. Serve riaprendo un titolo: la scelta salvata e'
+// `CASA_EMB_<n>`, che pero' si crea solo DOPO aver selezionato `EMBEDDED_<n>` ->
+// cercandola per id non si trovava nessuna delle due e si ripartiva SENZA sottotitoli
+// (4 riaperture su 4 a dicembre 2026, fino a 5 minuti).
+const embeddedIdForCasa = (casaId) => {
+    const m = CASA_RE.exec(String(casaId ?? ''));
+    return m ? 'EMBEDDED_' + m[1] : null;
+};
+
 module.exports = {
+    pickEmbeddedTrack,
+    embeddedIdForCasa,
     isPlayableSubCodec,
     unplayableEmbeddedIds,
     casaIdForEmbedded,
