@@ -1,53 +1,98 @@
 // Copyright (C) 2017-2023 Smart code 203358507
 
-@import (reference) '~@stremio/stremio-colors/less/stremio-colors.less';
+@import (reference) '~stremio/common/screen-sizes.less';
 
 .statistics-menu-container {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
-    width: 30rem;
+    width: 28rem;
     padding: 1.5rem;
-
-    .title {
-        flex: none;
-        font-weight: 700;
-        color: var(--primary-foreground-color);
-    }
+    color: var(--primary-foreground-color);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 
     .label {
-        flex: none;
+        font-size: 1rem;
         font-weight: 500;
-        color: var(--primary-foreground-color);
-        opacity: 0.5;
+        opacity: 0.6;
     }
 
     .value {
-        flex: none;
-        font-weight: 500;
-        color: var(--primary-foreground-color);
+        font-size: 1.35rem;
+        font-weight: 600;
     }
 
-    .stats {
-        flex: auto;
-        display: flex;
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 1rem;
+    .unit {
+        margin-left: 0.4rem;
+        font-size: 1rem;
+        font-weight: 500;
+        opacity: 0.6;
+    }
 
-        .stat {
-            flex: auto;
+    // Larga quanto "100.0%": i MB accanto non scorrono quando cambiano le cifre.
+    .pct {
+        display: inline-block;
+        min-width: 3.6em;
+        text-align: right;
+    }
+
+    .download {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+
+        .download-row {
             display: flex;
             flex-direction: row;
-            gap: 0.5rem;
+            align-items: baseline;
+            justify-content: space-between;
+        }
+
+        .track {
+            height: 0.35rem;
+            border-radius: 0.35rem;
+            background-color: rgba(255, 255, 255, 0.15);
+            overflow: hidden;
+        }
+
+        .fill {
+            height: 100%;
+            border-radius: 0.35rem;
+            background-color: var(--primary-accent-color);
         }
     }
 
-    .info-hash {
-        flex: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 1.5rem;
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+    }
+}
+
+// Telefono: il box e' limitato dallo schermo, i valori lunghi si toccherebbero.
+@media screen and (max-width: @minimum) {
+    .statistics-menu-container {
+        padding: 1.25rem;
+
+        .value {
+            font-size: 1.1rem;
+        }
+
+        .unit {
+            margin-left: 0.25rem;
+            font-size: 0.8rem;
+        }
+
+        .stats {
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.2fr) minmax(0, 0.7fr);
+            column-gap: 0.5rem;
+        }
     }
 }
