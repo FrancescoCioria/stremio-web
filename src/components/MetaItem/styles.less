@@ -27,6 +27,9 @@
         .title-bar-container .menu-label-container {
             opacity: 1;
         }
+        .poster-container .poster-image-layer .poster-image {
+            opacity: 1;
+        }
     }
 
     .poster-container {
@@ -62,6 +65,10 @@
                 0 0.8rem 5rem 0.4rem rgba(255, 255, 255, 0.14);
 
             .dismiss-icon-layer {
+                opacity: 1;
+            }
+
+            .poster-image-layer .poster-image {
                 opacity: 1;
             }
         }
@@ -179,7 +186,13 @@
                 height: 100%;
                 object-position: center;
                 object-fit: cover;
-                opacity: 0.9;
+                /* Card NON a fuoco attenuate, come le tile del launcher e gli
+                 * episodi (seriesCard.less). Solo l'IMMAGINE, non il
+                 * contenitore: titolo e bollini restano leggibili, e la GPU
+                 * non deve comporre un livello a parte per ognuna delle ~100
+                 * card di una riga. */
+                opacity: 0.8;
+                transition: opacity 140ms ease-out;
                 overflow-clip-margin: unset;
             }
 
