@@ -14,7 +14,7 @@
 // in tutto `src`) — lo STESSO meccanismo con cui i breakpoint di
 // App/styles.less gia' passano da 14 a 18px fra mobile e TV.
 //
-// ⚠️ Per-ORIGINE, non sincronizzato col launcher: la TV (localhost:8080) e il
+// ⚠️ Per-ORIGINE, non sincronizzato col launcher: la TV (localhost:8085) e il
 // Mac da remoto (beelink-cachyos:8080) sono due origin diverse quindi due
 // localStorage separati. E' voluto — la TV a 3m vuole +10%, il Mac da vicino
 // no, non hanno lo stesso zoom giusto.

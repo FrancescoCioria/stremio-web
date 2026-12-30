@@ -42,7 +42,7 @@ installCasaRemoteInput();
 // Mac, ed e' successo davvero (2026-08-31).
 //
 // ⚠️ Il discriminante e' l'HOSTNAME, non la larghezza della finestra: il
-// kiosk apre `localhost:8080`, il Mac `stremio.casa:8080`, un portatile via
+// kiosk apre `localhost:8085`, il Mac `stremio.casa:8080`, un portatile via
 // Tailscale `beelink-cachyos:8080`. Una media query su `min-width` sarebbe
 // un indovinello (un monitor 5K da scrivania ha piu' CSS px della TV, che
 // per lo zoom del kiosk sta a ~2260) e sbaglierebbe in silenzio.

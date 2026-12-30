@@ -3,7 +3,7 @@
 // Punto UNICO per raggiungere il launcher-backend (:8765) dal fork.
 //
 // Regola: l'host si deriva DALLA PAGINA, mai `127.0.0.1`. Sulla TV la pagina e'
-// `localhost:8080` -> backend `localhost:8765`; dal Mac remoto via Tailscale e'
+// `localhost:8085` -> backend `localhost:8765`; dal Mac remoto via Tailscale e'
 // `beelink-cachyos:8080` / `stremio.casa:8080` -> backend sullo stesso host. Con
 // il loopback hardcoded le sessioni remote postano al Mac, dove nessuno ascolta,
 // e i log di debug spariscono in silenzio (successo davvero: usePlayerDebugLog
