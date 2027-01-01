@@ -35,7 +35,13 @@
             contain: strict;
 
             .meta-items-container {
-                padding: 0 1.5rem;
+                /* Spazio sopra la prima fila per scala + anello della card a
+                 * fuoco (prima usciva tagliata di ~20px). Il margine negativo
+                 * lo ruba al padding dei filtri, che stanno sopra (z-index 2). */
+                padding: 2rem 1.5rem 0;
+                margin-top: -1.5rem;
+                /* Idem quando si scorre: la fila raggiunta non si ferma a filo. */
+                scroll-padding: 2rem 0 3rem;
                 z-index: 1;
             }
 

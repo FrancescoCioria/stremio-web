@@ -101,6 +101,10 @@
             flex: 1;
             min-height: 0;
             overflow-y: auto;
+            /* Aria per scala (1.16) + anello dell'episodio a fuoco, che questo
+             * scroller altrimenti ritaglia. */
+            padding: 1.75rem;
+            scroll-padding: 1.75rem 0;
         }
     }
 }

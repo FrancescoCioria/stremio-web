@@ -24,7 +24,11 @@
         flex-direction: column;
 
         .meta-items-container {
-            padding: 0 1.5rem;
+            /* Aria sopra per scala + anello della card a fuoco: vedi
+             * Discover/styles.less. */
+            padding: 2rem 1.5rem 0;
+            margin-top: -1.5rem;
+            scroll-padding: 2rem 0 3rem;
             z-index: 1;
 
             /* TV: nascondi i 3-pallini sulle card (su TV non si possono
