@@ -2,6 +2,7 @@
 
 const React = require('react');
 const { sidebarTab } = require('stremio/common/casaSidebar');
+const { arrowDirection, nextCardInGrid, focusGridCard } = require('stremio/common/casaGridNav');
 const { useTranslation } = require('react-i18next');
 const { useLocation, useParams, useNavigate } = require('react-router');
 const { useSearchParams } = require('react-router-dom');
@@ -88,7 +89,7 @@ const Library = ({ model }) => {
     //  - ← dalla prima card di una riga → sidebar (tab selezionata)
     //  - ↑ dalla prima riga di card → input bar (Type select / Sort chips)
     const onGridKeyDown = React.useCallback((e) => {
-        const dir = e.key === 'ArrowUp' ? 'up' : e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : null;
+        const dir = arrowDirection(e.key);
         if (!dir) return;
         const container = scrollContainerRef.current;
         if (!container) return;
@@ -96,48 +97,11 @@ const Library = ({ model }) => {
         if (!active) return;
         const cards = [...container.querySelectorAll('[class*="meta-item-container"]')];
         if (cards.length === 0) return;
-        const ar = active.getBoundingClientRect();
-        const acx = ar.left + ar.width / 2;
-        const acy = ar.top + ar.height / 2;
-
-        let next = null;
-        if (dir === 'left' || dir === 'right') {
-            const sign = dir === 'right' ? 1 : -1;
-            const rowCands = cards.filter((c) => {
-                if (c === active) return false;
-                const r = c.getBoundingClientRect();
-                const cy = r.top + r.height / 2;
-                if (cy < ar.top || cy > ar.bottom) return false;
-                const cx = r.left + r.width / 2;
-                return sign > 0 ? cx > acx : cx < acx;
-            });
-            next = rowCands.sort((a, b) => {
-                const ax = a.getBoundingClientRect().left + a.getBoundingClientRect().width / 2;
-                const bx = b.getBoundingClientRect().left + b.getBoundingClientRect().width / 2;
-                return sign * (ax - bx);
-            })[0];
-        } else {
-            const sign = dir === 'down' ? 1 : -1;
-            const colCands = cards.filter((c) => {
-                if (c === active) return false;
-                const r = c.getBoundingClientRect();
-                const cx = r.left + r.width / 2;
-                if (cx < ar.left || cx > ar.right) return false;
-                const cy = r.top + r.height / 2;
-                return sign > 0 ? cy > acy : cy < acy;
-            });
-            next = colCands.sort((a, b) => {
-                const ay = a.getBoundingClientRect().top + a.getBoundingClientRect().height / 2;
-                const by = b.getBoundingClientRect().top + b.getBoundingClientRect().height / 2;
-                return sign * (ay - by);
-            })[0];
-        }
-
+        const next = nextCardInGrid(cards, active, dir);
         if (next) {
             e.preventDefault();
             e.stopPropagation();
-            next.focus({ preventScroll: true });
-            next.scrollIntoView({ behavior: e.repeat ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
+            focusGridCard(next, e.repeat);
             return;
         }
 

@@ -10,6 +10,8 @@ const { useCore } = require('stremio/core');
 const { CONSTANTS, useBinaryState, useOnScrollToBottom, withCoreSuspender } = require('stremio/common');
 const { AddonDetailsModal, Button, DelayedRenderer, Image, MainNavBars, MetaItem, MetaPreview, ModalDialog, MultiselectMenu } = require('stremio/components');
 const { addToLibraryAndWatchlist, removeFromLibraryAndWatchlist } = require('stremio/common/casaWatchlist');
+const { arrowDirection, nextCardInGrid, lastCardBelow, focusGridCard } = require('stremio/common/casaGridNav');
+const { sidebarTab } = require('stremio/common/casaSidebar');
 const useDiscover = require('./useDiscover');
 const useSelectableInputs = require('./useSelectableInputs');
 const styles = require('./styles');
@@ -39,6 +41,7 @@ const Discover = () => {
 
     const metasContainerRef = React.useRef();
     const metaPreviewRef = React.useRef();
+    const inputsRef = React.useRef();
 
     React.useEffect(() => {
         if (discover.catalog?.content.type === 'Loading') {
@@ -96,6 +99,30 @@ const Discover = () => {
             event.currentTarget.focus();
         }
     }, [selectedMetaItemIndex]);
+    // TV: frecce nella griglia (vedi casaGridNav.js). Ai bordi: Su -> filtri,
+    // Sinistra -> sidebar, Giu' muro; Destra resta al polyfill, che porta ai
+    // pulsanti della scheda a lato.
+    const onGridKeyDown = React.useCallback((e) => {
+        const dir = arrowDirection(e.key);
+        const active = e.target.closest('[class*="meta-item-container"]');
+        // Solo col focus sulla card: dentro il suo menu le frecce sono del menu.
+        if (!dir || e.defaultPrevented || active !== e.target) return;
+        const cards = [...e.currentTarget.querySelectorAll('[class*="meta-item-container"]')];
+        // Ripiego sull'ultima fila incompleta solo a lista finita e con una
+        // pressione singola: mentre carica la pagina dopo `hasNextPage` e' gia'
+        // null, e tenendo premuto Giu' si cambierebbe colonna a meta' lista.
+        const next = nextCardInGrid(cards, active, dir) || (dir === 'down' && !hasNextPage && !e.repeat ? lastCardBelow(cards, active) : null);
+        if (!next && dir === 'right') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (next) {
+            focusGridCard(next, e.repeat);
+        } else if (dir === 'left') {
+            sidebarTab(active)?.focus({ preventScroll: true });
+        } else if (dir === 'up') {
+            inputsRef.current?.querySelector('[class*="multiselect-button"]')?.focus({ preventScroll: true });
+        }
+    }, [hasNextPage]);
     const onScrollToBottom = React.useCallback(() => {
         if (hasNextPage) {
             loadNextPage();
@@ -111,7 +138,7 @@ const Discover = () => {
         <MainNavBars className={styles['discover-container']} route={'discover'}>
             <div className={styles['discover-content']}>
                 <div className={styles['catalog-container']}>
-                    <div className={styles['selectable-inputs-container']}>
+                    <div ref={inputsRef} className={styles['selectable-inputs-container']}>
                         {selectInputs.map(({ title, options, value, onSelect }, index) => (
                             <MultiselectMenu
                                 key={index}
@@ -166,7 +193,7 @@ const Discover = () => {
                                         ))}
                                     </div>
                                     :
-                                    <div ref={metasContainerRef} className={classnames(styles['meta-items-container'], 'animation-fade-in')} onScroll={onScroll} onFocusCapture={metaItemsOnFocusCapture}>
+                                    <div ref={metasContainerRef} className={classnames(styles['meta-items-container'], 'animation-fade-in')} onScroll={onScroll} onKeyDown={onGridKeyDown} onFocusCapture={metaItemsOnFocusCapture}>
                                         {discover.catalog.content.content.map((metaItem, index) => (
                                             <MetaItem
                                                 key={index}
