@@ -60,7 +60,11 @@
         z-index: 2;
 
         .poster-container {
+            /* Anello: colore deciso dalla pagina (--casa-focus-ring, oggi solo
+             * la home), altrove trasparente. 0.145rem x scale 1.16 = lo
+             * stesso spessore a schermo delle tile del launcher (2.5px x 1.08). */
             box-shadow:
+                0 0 0 0.145rem var(--casa-focus-ring, transparent),
                 0 1.5rem 3.5rem rgba(0, 0, 0, 0.6),
                 0 0.8rem 5rem 0.4rem rgba(255, 255, 255, 0.14);
 

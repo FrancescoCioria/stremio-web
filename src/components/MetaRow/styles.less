@@ -92,7 +92,11 @@
         flex-direction: row;
         align-items: stretch;
         gap: 1rem;
-        padding: 1.5rem 1rem;
+        /* Sopra 2rem e non 1.5: la card ingrandita arrivava a filo e l'anello
+         * del focus usciva tagliato. Il margine negativo compensa: le card
+         * restano dov'erano. */
+        padding: 2rem 1rem 1.5rem;
+        margin-top: -0.5rem;
         overflow-x: auto;
         overflow-y: hidden;
         /* NIENTE scroll-snap: lo scroll del rail e' guidato via JS
